@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>우리들의 픽셀 아지트 - HD-2D 미니 놀이터</title>
+    <title>미션방 놀이터
+    </title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
@@ -201,6 +202,7 @@
                 <div class="space-y-1.5 text-[11px]">
                     <div class="flex items-center justify-between"><span class="text-slate-200">언덕 이동</span><span class="px-2 py-0.5 rounded-md bg-white/15 font-medium text-white">WASD / 방향키</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">점프</span><span class="px-2 py-0.5 rounded-md bg-emerald-500/25 text-emerald-200 font-medium">Space</span></div>
+                    <div class="flex items-center justify-between"><span class="text-slate-200">펀치</span><span class="px-2 py-0.5 rounded-md bg-rose-500/25 text-rose-200 font-medium">F</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">말풍선</span><span class="px-2 py-0.5 rounded-md bg-white/15 font-medium text-white">Enter</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">상호작용</span><span class="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-200 font-medium">E</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">시점 회전</span><span class="px-2 py-0.5 rounded-md bg-sky-500/25 text-sky-200 font-medium">마우스 드래그</span></div>
@@ -219,7 +221,7 @@
         <!-- 하단 좌측: 채팅 로그 & 입력창 (레티나 글라스) -->
         <div class="absolute bottom-4 left-4 z-20 w-[calc(100%-32px)] sm:w-80 flex flex-col gap-2 animate-modal-pop">
             <div id="chat-log" class="retina-glass rounded-2xl p-3.5 h-32 sm:h-40 overflow-y-auto text-xs space-y-1.5 pointer-events-auto">
-                <div class="text-emerald-300 font-medium">✨ 꽃밭 언덕 아지트에 입장했습니다! 마우스 드래그로 풍경을 둘러보고 Space로 점프해보세요.</div>
+                <div class="text-emerald-300 font-medium">✨ 꽃밭 언덕 아지트에 입장했습니다! 마우스 드래그로 풍경을 둘러보고 Space로 점프, F로 펀치를 날려보세요.</div>
             </div>
 
             <form id="chat-form" class="flex gap-2">
@@ -231,9 +233,13 @@
             </form>
         </div>
 
-        <!-- 모바일 전용 가상 조이스틱, 점프 & 상호작용 버튼 -->
+        <!-- 모바일 전용 가상 조이스틱, 펀치, 점프 & 상호작용 버튼 -->
         <div class="md:hidden fixed bottom-24 right-4 z-20 flex flex-col items-end gap-2.5">
             <div class="flex gap-2">
+                <button id="btn-mobile-punch" class="retina-glass glass-btn w-12 h-12 rounded-2xl text-rose-300 text-xs font-bold flex flex-col items-center justify-center">
+                    <span>🥊</span>
+                    <span>펀치</span>
+                </button>
                 <button id="btn-mobile-jump" class="retina-glass glass-btn w-12 h-12 rounded-2xl text-emerald-300 text-xs font-bold flex flex-col items-center justify-center">
                     <span>▲</span>
                     <span>점프</span>
@@ -300,34 +306,16 @@
         // ==========================================
         // 1. Firebase 초기화 및 인증 설정
         // ==========================================
-        const FIREBASE_CONFIG = {
-            apiKey: "AIzaSyC4oIs0hFJN2Dsr20DtlEexxcUKd60lJuk",
-            authDomain: "mission-impossible-azit.firebaseapp.com",
-            projectId: "mission-impossible-azit",
-            storageBucket: "mission-impossible-azit.firebasestorage.app",
-            messagingSenderId: "74550103153",
-            appId: "1:74550103153:web:407271a0ba7a2196fd1fd0",
-            measurementId: "G-JZ3NCRJQTT"
-        };
-        const appId = (typeof __app_id !== 'undefined' && __app_id)
-            ? __app_id
-            : (FIREBASE_CONFIG.appId || 'hd2d-pixel-hangout');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'hd2d-pixel-hangout';
         let db = null;
         let auth = null;
         let currentUser = null;
         let isOfflineDemo = false;
-        let dbErrorNotified = false;
 
         async function initFirebase() {
             try {
-                let firebaseConfig = null;
                 if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                    firebaseConfig = JSON.parse(__firebase_config);
-                } else if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
-                    firebaseConfig = FIREBASE_CONFIG;
-                }
-
-                if (firebaseConfig) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
                     const app = initializeApp(firebaseConfig);
                     auth = getAuth(app);
                     db = getFirestore(app);
@@ -370,6 +358,12 @@
                 if (type === 'jump') {
                     synth.triggerAttackRelease("C4", "32n", now);
                     synth.triggerAttackRelease("G4", "32n", now + 0.04);
+                } else if (type === 'punch') {
+                    synth.triggerAttackRelease("G3", "32n", now);
+                    synth.triggerAttackRelease("C3", "16n", now + 0.04);
+                } else if (type === 'hit') {
+                    synth.triggerAttackRelease("A3", "32n", now);
+                    synth.triggerAttackRelease("D3", "16n", now + 0.045);
                 } else if (type === 'chat') {
                     synth.triggerAttackRelease("C5", "32n", now);
                     synth.triggerAttackRelease("G5", "32n", now + 0.05);
@@ -392,7 +386,6 @@
         const JUMP_FORCE = 14.5;
         const SHARED_ROOM = 'hd2d_hill_hangout';
 
-        // 언덕 지형 높이 계산 함수 (중앙 광장은 완만, 외곽은 솟은 언덕)
         function getTerrainHeight(x, z) {
             const distFromCenter = Math.hypot(x, z);
             const flatFactor = Math.min(1, Math.max(0, (distFromCenter - 7) / 18));
@@ -402,7 +395,6 @@
             return (h1 + h2) * flatFactor + rimLift;
         }
 
-        // 구불구불한 흙길 경로 판별 함수
         function isDirtPath(x, z) {
             const pathCenterX = Math.sin(z * 0.12) * 5.5 - 2.0;
             const distToMainPath = Math.abs(x - pathCenterX);
@@ -418,9 +410,13 @@
             myAvatar: 'tiger',
             myColor: '#FBBF24',
             x: 0,
-            zPos: 4,     // 월드 Z 좌표
-            jumpY: 0,    // 지면 위 점프 높이
-            vy: 0,       // 수직 속도
+            zPos: 4,
+            jumpY: 0,
+            vy: 0,
+            knockVx: 0,
+            knockVz: 0,
+            punchTimer: 0,
+            punchDuration: 0.22,
             dir: 'down',
             walkFrame: 0,
             chatMessage: '',
@@ -451,7 +447,6 @@
             "친구랑 똑같은 옷 입고 하루 종일 돌아다니기 vs 춤추면서 인사하기"
         ];
 
-        // 3D 월드 좌표(x, z) 기반 상호작용 오브젝트
         const INTERACTABLES = [
             { id: 'campfire', name: '도트 캠프파이어', icon: '🔥', x: 0, z: -2, radius: 4.2, prompt: '불 지피기 / 불멍' },
             { id: 'dice_table', name: '주사위 테이블', icon: '🎲', x: -10, z: 2, radius: 4.0, prompt: '주사위 굴리기 (1~100)' },
@@ -581,7 +576,7 @@
         // ==========================================
         function startRealtimeSync() {
             if (isOfflineDemo || !db || !currentUser) {
-                appendChatLog('시스템', '오프라인/로컬 모드입니다. Firebase Firestore 및 익명 로그인 설정을 확인해 주세요.', '#fbbf24');
+                appendChatLog('시스템', '로컬 체험 모드입니다. (서버 연결 시 친구들과 실시간 동기화)', '#34D399');
                 updatePlayerListUI();
                 return;
             }
@@ -618,34 +613,29 @@
                     }
                 });
 
-                // 떠난 플레이어 3D 스프라이트 제거
                 Object.keys(playerMeshes).forEach(id => {
                     if (!activeIds.has(id)) removePlayerMesh(id);
                 });
 
                 state.players = updatedPlayers;
                 updatePlayerListUI();
-            }, (err) => {
-                console.error("플레이어 동기화 오류:", err);
-                if (!dbErrorNotified) {
-                    dbErrorNotified = true;
-                    appendChatLog('알림', '멀티플레이 DB 연결이 차단되었습니다. Firebase Firestore 생성 및 익명 로그인을 확인해 주세요!', '#fda4af');
-                }
-            });
+            }, (err) => console.error("플레이어 동기화 오류:", err));
 
+            let initialEventsLoaded = false;
             state.unsubEvents = onSnapshot(eventsCol, (snapshot) => {
-                const addedDocs = [];
-                snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        const data = change.doc.data();
-                        if (data.createdAt && Date.now() - data.createdAt < 120000) {
-                            addedDocs.push(data);
-                        }
-                    }
-                });
-                addedDocs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                const changes = snapshot.docChanges();
+                const addedDocs = changes
+                    .filter(c => c.type === 'added')
+                    .map(c => ({ id: c.doc.id, ...c.doc.data() }))
+                    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-                if (!addedDocs.length) {
+                if (!initialEventsLoaded) {
+                    initialEventsLoaded = true;
+                    addedDocs.slice(-15).forEach(ev => {
+                        if (ev.type === 'chat') {
+                            appendChatLog(ev.senderName, ev.text, ev.color);
+                        }
+                    });
                     return;
                 }
 
@@ -655,6 +645,8 @@
                         if (ev.senderId !== state.myId) playSound('chat');
                     } else if (ev.type === 'interact') {
                         handleSharedInteraction(ev);
+                    } else if (ev.type === 'punch_hit' && ev.targetId === state.myId) {
+                        applyPunchKnockback(ev.pushX || 0, ev.pushZ || 0, ev.senderName || '친구');
                     }
                 });
             }, (err) => console.error("이벤트 동기화 오류:", err));
@@ -779,7 +771,7 @@
         }
 
         // ==========================================
-        // 7. 점프 & 오브젝트 상호작용 로직
+        // 7. 점프, 펀치 & 오브젝트 상호작용 로직
         // ==========================================
         let nearestObject = null;
         let bannerTimeout = null;
@@ -789,6 +781,83 @@
                 state.vy = JUMP_FORCE;
                 playSound('jump');
                 syncMyState(true);
+            }
+        }
+
+        function getFacingVector2D() {
+            if (state.dir === 'up') return { fx: 0, fz: -1 };
+            if (state.dir === 'left') return { fx: -1, fz: 0 };
+            if (state.dir === 'right') return { fx: 1, fz: 0 };
+            return { fx: 0, fz: 1 };
+        }
+
+        function applyPunchKnockback(pushX, pushZ, attackerName) {
+            state.knockVx = pushX;
+            state.knockVz = pushZ;
+            if (state.jumpY === 0) {
+                state.vy = JUMP_FORCE * 0.48;
+                state.jumpY = 0.08;
+            }
+            playSound('hit');
+            showToast(`🥊 ${attackerName}의 펀치!`);
+            syncMyState(true);
+        }
+
+        async function triggerPunch() {
+            if (!state.joined) return;
+            state.punchTimer = state.punchDuration;
+            playSound('punch');
+
+            const { fx, fz } = getFacingVector2D();
+            const punchRange = 3.4;
+            const knockSpeed = 9.5;
+            let bestTarget = null;
+            let bestDist = Infinity;
+
+            for (const [pid, p] of Object.entries(state.players)) {
+                const px = p.renderX ?? p.x ?? 0;
+                const pz = p.renderZ ?? p.zPos ?? 0;
+                const dx = px - state.x;
+                const dz = pz - state.zPos;
+                const dist = Math.hypot(dx, dz);
+                if (dist <= punchRange && dist > 0.001) {
+                    const dot = (dx / dist) * fx + (dz / dist) * fz;
+                    if (dot > 0.2 && dist < bestDist) {
+                        bestDist = dist;
+                        bestTarget = { id: pid, player: p, dx, dz, dist };
+                    }
+                }
+            }
+
+            if (bestTarget) {
+                const pushX = (bestTarget.dx / bestTarget.dist) * knockSpeed;
+                const pushZ = (bestTarget.dz / bestTarget.dist) * knockSpeed;
+
+                if (isOfflineDemo || !db || !currentUser) {
+                    bestTarget.player.targetX = (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.22;
+                    bestTarget.player.targetZ = (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.22;
+                    bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.3);
+                    playSound('hit');
+                    showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
+                    return;
+                }
+
+                try {
+                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                    await addDoc(eventsCol, {
+                        type: 'punch_hit',
+                        senderId: state.myId,
+                        senderName: state.myNickname,
+                        targetId: bestTarget.id,
+                        pushX: Number(pushX.toFixed(2)),
+                        pushZ: Number(pushZ.toFixed(2)),
+                        createdAt: Date.now()
+                    });
+                    playSound('hit');
+                    showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
+                } catch (err) {
+                    console.error("펀치 이벤트 전송 실패:", err);
+                }
             }
         }
 
@@ -961,6 +1030,10 @@
                 e.preventDefault();
                 triggerJump();
             }
+            if (k === 'f' && guestbookModal.classList.contains('hidden')) {
+                e.preventDefault();
+                triggerPunch();
+            }
             if (k === 'e' && guestbookModal.classList.contains('hidden')) {
                 e.preventDefault();
                 triggerInteraction();
@@ -985,6 +1058,7 @@
         });
 
         document.getElementById('btn-mobile-jump').addEventListener('click', () => triggerJump());
+        document.getElementById('btn-mobile-punch').addEventListener('click', () => triggerPunch());
         document.getElementById('btn-mobile-interact').addEventListener('click', () => triggerInteraction());
 
         // 마우스 드래그 시점 회전 (HD-2D 3D 공간 감상용)
@@ -1012,10 +1086,10 @@
         });
 
         // ==========================================
-        // 9. Three.js HD-2D 월드 구축 (언덕, 도트 풀밭/꽃밭, 목조 오두막, 원경 산맥 & 안개)
+        // 9. Three.js HD-2D 월드 구축
         // ==========================================
         const scene = new THREE.Scene();
-        const SKY_FOG_COLOR = 0x9ac6df; // HD-2D 특유의 청량한 하늘빛 안개
+        const SKY_FOG_COLOR = 0x9ac6df;
         scene.background = new THREE.Color(SKY_FOG_COLOR);
         scene.fog = new THREE.FogExp2(SKY_FOG_COLOR, 0.0135);
 
@@ -1034,7 +1108,6 @@
         }
         window.addEventListener('resize', onWindowResize);
 
-        // 햇빛 & 은은한 하늘 반사광
         const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x3b6e3c, 0.92);
         scene.add(hemiLight);
 
@@ -1052,7 +1125,6 @@
         dirLight.shadow.camera.bottom = -dShadow;
         scene.add(dirLight);
 
-        // 9-1. 3D 언덕 지형 메쉬 (초원 + 구불구불한 흙길 정점 컬러링)
         function buildTerrain() {
             const size = 140;
             const segments = 110;
@@ -1099,9 +1171,7 @@
         }
         buildTerrain();
 
-        // 9-2. 도트 느낌의 3D 입체 풀잎 & 다채로운 들꽃 군락 (InstancedMesh로 고성능 구현)
         function buildVoxelMeadow() {
-            // 픽셀 풀잎 블록 (InstancedMesh)
             const grassCount = 3400;
             const grassGeo = new THREE.BoxGeometry(0.24, 0.38, 0.24);
             const grassMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -1140,21 +1210,19 @@
             if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
             scene.add(grassInst);
 
-            // 다채로운 들꽃 군락 (노랑, 하늘/보라, 주황, 하양 도트 꽃송이)
             const flowerCount = 650;
             const flowerGeo = new THREE.BoxGeometry(0.26, 0.16, 0.26);
             const flowerMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
             const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
 
             const fPalette = [
-                new THREE.Color(0xfde047), // 노란 들꽃
-                new THREE.Color(0x93c5fd), // 연보라/하늘 들꽃
-                new THREE.Color(0xfb923c), // 주황 들꽃
-                new THREE.Color(0xffffff), // 하얀 안개꽃
-                new THREE.Color(0xc084fc)  // 연보라 꽃
+                new THREE.Color(0xfde047),
+                new THREE.Color(0x93c5fd),
+                new THREE.Color(0xfb923c),
+                new THREE.Color(0xffffff),
+                new THREE.Color(0xc084fc)
             ];
 
-            // 꽃밭 군락 중심점 4곳
             const patches = [
                 { cx: -11, cz: 7, r: 9 },
                 { cx: 12, cz: 8, r: 8 },
@@ -1187,9 +1255,7 @@
         }
         buildVoxelMeadow();
 
-        // 9-3. 배경의 목조 오두막 집, 도트 나무, 원경 산맥 (스샷의 동화 같은 배경 연출)
         function buildScenery() {
-            // 목조 팀버프레임 오두막 생성 함수
             function createCottage(x, z, rotY, scale = 1) {
                 const group = new THREE.Group();
                 const y = getTerrainHeight(x, z);
@@ -1197,7 +1263,6 @@
                 group.rotation.y = rotY;
                 group.scale.setScalar(scale);
 
-                // 하얀 회반죽 벽체
                 const wall = new THREE.Mesh(
                     new THREE.BoxGeometry(5.2, 3.6, 4.4),
                     new THREE.MeshLambertMaterial({ color: 0xe6e2d3 })
@@ -1207,7 +1272,6 @@
                 wall.receiveShadow = true;
                 group.add(wall);
 
-                // 짙은 목조 기둥 프레임
                 const beamMat = new THREE.MeshLambertMaterial({ color: 0x3b281c });
                 [[-2.55, -2.15], [2.55, -2.15], [-2.55, 2.15], [2.55, 2.15], [0, 2.15]].forEach(([bx, bz]) => {
                     const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.65, 0.28), beamMat);
@@ -1218,7 +1282,6 @@
                 midBeam.position.y = 2.0;
                 group.add(midBeam);
 
-                // 청록빛 기와 박공 지붕
                 const roofMat = new THREE.MeshLambertMaterial({ color: 0x2d4f59, flatShading: true });
                 const roofGeo = new THREE.ConeGeometry(4.3, 3.4, 4);
                 roofGeo.rotateY(Math.PI / 4);
@@ -1228,7 +1291,6 @@
                 roof.castShadow = true;
                 group.add(roof);
 
-                // 따뜻한 불빛이 새어 나오는 창문
                 const winMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
                 [-1.3, 1.3].forEach(wx => {
                     const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.1), winMat);
@@ -1239,12 +1301,10 @@
                 scene.add(group);
             }
 
-            // 언덕 위 목조 오두막 3채 배치
             createCottage(7, -23, -0.25, 1.15);
             createCottage(-19, -21, 0.45, 0.95);
             createCottage(24, -15, -0.65, 0.9);
 
-            // 풍성한 도트 나뭇잎 나무 생성 함수
             function createVoxelTree(x, z, scale = 1) {
                 const group = new THREE.Group();
                 const y = getTerrainHeight(x, z);
@@ -1284,7 +1344,6 @@
             ];
             treeCoords.forEach(([tx, tz, ts]) => createVoxelTree(tx, tz, ts));
 
-            // 원경의 안개 낀 산맥 & 절벽 실루엣
             const mountainMat = new THREE.MeshLambertMaterial({ color: 0x678fa3, flatShading: true });
             const mountainConfigs = [
                 { x: -36, z: -48, r: 22, h: 28 },
@@ -1302,7 +1361,6 @@
         }
         buildScenery();
 
-        // 9-4. 3D 상호작용 오브젝트 & 빌보드 안내 라벨 구축
         let campfireFlameMesh = null;
         let campfirePointLight = null;
         const objectLabelSprites = {};
@@ -1347,7 +1405,6 @@
                 group.position.set(obj.x, y, obj.z);
 
                 if (obj.id === 'campfire') {
-                    // 돌 테두리 & 통나무
                     for (let i = 0; i < 8; i++) {
                         const a = (i / 8) * Math.PI * 2;
                         const stone = new THREE.Mesh(
@@ -1428,7 +1485,6 @@
                     group.add(screen);
                 }
 
-                // 오브젝트 위 빌보드 라벨
                 const spriteMat = new THREE.SpriteMaterial({
                     map: createLabelTexture(obj.name, obj.prompt, false),
                     transparent: true
@@ -1449,6 +1505,74 @@
         // ==========================================
         const playerMeshes = {};
 
+        function createPunchGloveSprite() {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
+
+            // 캔버스 상단(y=24~38): 손목 밴드 / 하단(y=38~88): 주먹 몸통 & 엄지 (rot=0에서 +Z/화면 아래 타격 방향)
+            pxRect(g, 44, 24, 40, 14, '#0d0a14'); // 손목 밴드 외곽
+            pxRect(g, 48, 27, 32, 8, '#fde047');  // 골드 손목 밴드
+            pxRect(g, 34, 38, 56, 48, '#0d0a14'); // 글러브 몸통 외곽선
+            pxRect(g, 38, 42, 48, 40, '#ef4444'); // 글러브 몸통
+            pxRect(g, 42, 62, 32, 14, '#fca5a5'); // 타격면 하이라이트
+            pxRect(g, 78, 48, 14, 20, '#0d0a14'); // 엄지 외곽
+            pxRect(g, 80, 50, 10, 16, '#dc2626'); // 엄지
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+
+            const mat = new THREE.SpriteMaterial({
+                map: tex,
+                transparent: true,
+                depthTest: false
+            });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(0.95, 0.95, 1);
+            sprite.visible = false;
+            return { sprite, tex };
+        }
+
+        function updatePunchGloveVisual(gloveObj, dir, punchTimer, punchDuration, jumpY) {
+            if (!gloveObj) return;
+            if (!punchTimer || punchTimer <= 0) {
+                gloveObj.sprite.visible = false;
+                return;
+            }
+
+            // 0 -> 1 -> 0 으로 짧고 빠르게 뻗었다가 돌아오는 펀치 궤적
+            const progress = 1 - Math.max(0, Math.min(1, punchTimer / punchDuration));
+            const extension = Math.sin(progress * Math.PI);
+            const reach = 0.42 + extension * 0.68;
+
+            // 주먹 끝이 캔버스 하단(+Y)에 있으므로 각 방향에 맞춰 타격면이 바깥을 향하도록 회전
+            let ox = 0;
+            let oz = 0;
+            let rot = 0;
+            if (dir === 'up') {
+                oz = -reach;
+                rot = Math.PI;
+            } else if (dir === 'left') {
+                ox = -reach;
+                rot = -Math.PI / 2;
+            } else if (dir === 'right') {
+                ox = reach;
+                rot = Math.PI / 2;
+            } else {
+                oz = reach;
+                rot = 0;
+            }
+
+            gloveObj.sprite.visible = true;
+            gloveObj.sprite.position.set(ox, 0.72 + jumpY, oz);
+            gloveObj.sprite.material.rotation = rot;
+            const scale = 0.78 + extension * 0.24;
+            gloveObj.sprite.scale.set(scale, scale, 1);
+        }
+
         function pxRect(ctx, x, y, w, h, color) {
             ctx.fillStyle = color;
             ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -1460,7 +1584,6 @@
 
             const { avatar, scarfColor, dir, stepFrame, isAirborne, nickname, isMe, chatMsg } = opts;
 
-            // 1. 말풍선 (상단 영역)
             if (chatMsg) {
                 ctx.save();
                 ctx.font = 'bold 20px "DungGeunMo", monospace';
@@ -1496,7 +1619,6 @@
                 ctx.restore();
             }
 
-            // 2. 캐릭터 도트 스프라이트 (중앙 영역, 2배 확대 픽셀)
             ctx.save();
             const bob = (!isAirborne && stepFrame === 1) ? -6 : 0;
             ctx.translate(w / 2, 206 + bob);
@@ -1508,7 +1630,6 @@
             if (dir === 'right') lookX = 4;
 
             if (avatar === 'tiger') {
-                // 🐯 호랑이
                 pxRect(ctx, -20, -28, 12, 12, '#0d0a14');
                 pxRect(ctx, 8, -28, 12, 12, '#0d0a14');
                 pxRect(ctx, -16, -24, 8, 8, '#f97316');
@@ -1529,7 +1650,6 @@
                     pxRect(ctx, -12, -2, 24, 4, '#18181b');
                 }
             } else if (avatar === 'eagle') {
-                // 🦅 독수리
                 pxRect(ctx, -6, -28, 12, 8, '#0d0a14');
                 pxRect(ctx, -4, -24, 8, 6, '#ffffff');
 
@@ -1546,7 +1666,6 @@
                     pxRect(ctx, -4 + lookX, 2, 8, 4, '#eab308');
                 }
             } else {
-                // 🐻 곰
                 pxRect(ctx, -22, -26, 12, 12, '#0d0a14');
                 pxRect(ctx, 10, -26, 12, 12, '#0d0a14');
                 pxRect(ctx, -18, -22, 6, 6, '#92400e');
@@ -1566,18 +1685,15 @@
                 pxRect(ctx, 6 + lookX, -8, P, P, '#0d0a14');
             }
 
-            // 스카프
             pxRect(ctx, -18, 8, 36, 6, scarfColor);
             pxRect(ctx, 4 + lookX, 10, 6, 8, scarfColor);
 
-            // 발
             const leftFootY = isAirborne ? 14 : (stepFrame === 0 ? 12 : 16);
             const rightFootY = isAirborne ? 14 : (stepFrame === 1 ? 12 : 16);
             pxRect(ctx, -14, leftFootY, 10, 6, '#0d0a14');
             pxRect(ctx, 4, rightFootY, 10, 6, '#0d0a14');
             ctx.restore();
 
-            // 3. 닉네임 태그 (하단)
             ctx.save();
             ctx.font = 'bold 20px "DungGeunMo", monospace';
             const nameW = Math.round(ctx.measureText(nickname).width + 22);
@@ -1596,7 +1712,6 @@
 
             const group = new THREE.Group();
 
-            // 빌보드 캔버스 스프라이트
             const canvas = document.createElement('canvas');
             canvas.width = 360;
             canvas.height = 300;
@@ -1611,7 +1726,6 @@
             sprite.position.y = 1.25;
             group.add(sprite);
 
-            // 지면 그림자 디스크
             const shadowGeo = new THREE.CircleGeometry(0.62, 16);
             shadowGeo.rotateX(-Math.PI / 2);
             const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 });
@@ -1619,8 +1733,12 @@
             shadowMesh.position.y = 0.04;
             group.add(shadowMesh);
 
+            // 펀치 글러브 스프라이트 리소스
+            const punchGlove = createPunchGloveSprite();
+            group.add(punchGlove.sprite);
+
             scene.add(group);
-            playerMeshes[id] = { group, sprite, shadowMesh, canvas, ctx, tex, lastRenderSig: '' };
+            playerMeshes[id] = { group, sprite, shadowMesh, punchGlove, canvas, ctx, tex, lastRenderSig: '' };
             return playerMeshes[id];
         }
 
@@ -1628,6 +1746,9 @@
             if (playerMeshes[id]) {
                 scene.remove(playerMeshes[id].group);
                 playerMeshes[id].tex.dispose();
+                if (playerMeshes[id].punchGlove && playerMeshes[id].punchGlove.tex) {
+                    playerMeshes[id].punchGlove.tex.dispose();
+                }
                 delete playerMeshes[id];
             }
         }
@@ -1640,7 +1761,6 @@
         function update(dt, time) {
             if (!state.joined) return;
 
-            // 점프 물리
             if (state.jumpY > 0 || state.vy !== 0) {
                 state.jumpY += state.vy * dt;
                 state.vy -= GRAVITY * dt;
@@ -1651,7 +1771,18 @@
                 }
             }
 
-            // 카메라 회전 각도(camYaw)를 고려한 이동 방향 계산
+            if (state.punchTimer > 0) {
+                state.punchTimer = Math.max(0, state.punchTimer - dt);
+            }
+            if (Math.abs(state.knockVx) > 0.01 || Math.abs(state.knockVz) > 0.01) {
+                state.x = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.x + state.knockVx * dt));
+                state.zPos = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.zPos + state.knockVz * dt));
+                const damping = Math.exp(-10 * dt);
+                state.knockVx *= damping;
+                state.knockVz *= damping;
+                syncMyState(false);
+            }
+
             let inputX = 0;
             let inputZ = 0;
             if (keys.w || keys.ArrowUp) inputZ -= 1;
@@ -1664,7 +1795,6 @@
                 inputX /= len;
                 inputZ /= len;
 
-                // 화면 시점 기준 앞/뒤/좌/우 이동
                 const sinY = Math.sin(camYaw);
                 const cosY = Math.cos(camYaw);
                 const moveX = inputX * cosY + inputZ * sinY;
@@ -1687,12 +1817,17 @@
                 state.walkFrame = 0;
             }
 
-            // 내 캐릭터 3D 위치 및 스프라이트 갱신
             const myEntity = playerMeshes[state.myId];
             if (myEntity) {
                 const groundY = getTerrainHeight(state.x, state.zPos);
                 myEntity.group.position.set(state.x, groundY, state.zPos);
                 myEntity.sprite.position.y = 1.25 + state.jumpY;
+
+                const punchRatio = state.punchTimer > 0 ? Math.sin((state.punchTimer / state.punchDuration) * Math.PI) : 0;
+                const punchScaleX = 1 + punchRatio * 0.22;
+                const punchScaleY = 1 - punchRatio * 0.08;
+                myEntity.sprite.scale.set(3.6 * punchScaleX, 3.0 * punchScaleY, 1);
+                updatePunchGloveVisual(myEntity.punchGlove, state.dir, state.punchTimer, state.punchDuration, state.jumpY);
 
                 const sScale = Math.max(0.45, 1 - state.jumpY * 0.14);
                 myEntity.shadowMesh.scale.setScalar(sScale);
@@ -1717,7 +1852,6 @@
                 }
             }
 
-            // 다른 플레이어 보간 및 스프라이트 갱신
             for (const id in state.players) {
                 const p = state.players[id];
                 const dx = p.targetX - p.renderX;
@@ -1762,7 +1896,6 @@
                 }
             }
 
-            // 가장 가까운 오브젝트 탐색 및 라벨 업데이트
             let closest = null;
             let minDist = Infinity;
             for (const obj of INTERACTABLES) {
@@ -1787,7 +1920,6 @@
                 });
             }
 
-            // 모닥불 3D 애니메이션
             if (campfireFlameMesh && campfirePointLight) {
                 campfireFlameMesh.visible = state.campfireLit;
                 campfirePointLight.visible = state.campfireLit;
@@ -1798,7 +1930,6 @@
                 }
             }
 
-            // HD-2D 카메라 팔로우 (내 캐릭터를 부드럽게 추적)
             const targetGroundY = getTerrainHeight(state.x, state.zPos);
             const focusX = state.x;
             const focusY = targetGroundY + 1.3 + state.jumpY * 0.35;
