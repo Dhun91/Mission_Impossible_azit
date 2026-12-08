@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>미션 임파서블-놀이터 ver1.0.0</title>
+    <title>미션방 놀이터</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
@@ -106,8 +106,8 @@
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>HD-2D PIXEL HILL HANGOUT</span>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">우리들의 픽셀 언덕 아지트</h1>
-                <p class="text-slate-200/80 text-sm mt-1.5">푸른 꽃밭 언덕과 오두막 마을에서 친구들과 뛰놀아보세요</p>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">미션방 놀이터</h1>
+                <p class="text-slate-200/80 text-sm mt-1.5">락센하세요</p>
             </div>
 
             <div class="space-y-5">
@@ -309,14 +309,14 @@
             appId: "1:74550103153:web:407271a0ba7a2196fd1fd0",
             measurementId: "G-JZ3NCRJQTT"
         };
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'hd2d-pixel-hangout';
+        const appId = (typeof __app_id !== 'undefined' && __app_id)
+            ? __app_id
+            : (FIREBASE_CONFIG.appId || 'hd2d-pixel-hangout');
         let db = null;
         let auth = null;
         let currentUser = null;
         let isOfflineDemo = false;
-
-        async function initFirebase() {
-            try {
+        let dbErrorNotified = false;
                 let firebaseConfig = null;
                 if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                     firebaseConfig = JSON.parse(__firebase_config);
@@ -578,7 +578,7 @@
         // ==========================================
         function startRealtimeSync() {
             if (isOfflineDemo || !db || !currentUser) {
-                appendChatLog('시스템', '로컬 체험 모드입니다. (Firebase 설정 시 친구들과 실시간 멀티플레이 가능)', '#34D399');
+                appendChatLog('시스템', '오프라인/로컬 모드입니다. Firebase Firestore 및 익명 로그인 설정을 확인해 주세요.', '#fbbf24');
                 updatePlayerListUI();
                 return;
             }
@@ -622,23 +622,13 @@
 
                 state.players = updatedPlayers;
                 updatePlayerListUI();
-            }, (err) => console.error("플레이어 동기화 오류:", err));
-
-            let initialEventsLoaded = false;
-            state.unsubEvents = onSnapshot(eventsCol, (snapshot) => {
-                const changes = snapshot.docChanges();
-                const addedDocs = changes
-                    .filter(c => c.type === 'added')
-                    .map(c => ({ id: c.doc.id, ...c.doc.data() }))
-                    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
-                if (!initialEventsLoaded) {
-                    initialEventsLoaded = true;
-                    addedDocs.slice(-15).forEach(ev => {
-                        if (ev.type === 'chat') {
-                            appendChatLog(ev.senderName, ev.text, ev.color);
-                        }
-                    });
+            }, (err) => {
+                console.error("플레이어 동기화 오류:", err);
+                if (!dbErrorNotified) {
+                    dbErrorNotified = true;
+                    appendChatLog('알림', '멀티플레이 DB 연결이 차단되었습니다. Firebase Firestore 생성 및 익명 로그인을 확인해 주세요!', '#fda4af');
+                }
+            });
                     return;
                 }
 
