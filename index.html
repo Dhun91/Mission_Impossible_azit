@@ -300,6 +300,15 @@
         // ==========================================
         // 1. Firebase 초기화 및 인증 설정
         // ==========================================
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyC4oIs0hFJN2Dsr20DtlEexxcUKd60lJuk",
+            authDomain: "mission-impossible-azit.firebaseapp.com",
+            projectId: "mission-impossible-azit",
+            storageBucket: "mission-impossible-azit.firebasestorage.app",
+            messagingSenderId: "74550103153",
+            appId: "1:74550103153:web:407271a0ba7a2196fd1fd0",
+            measurementId: "G-JZ3NCRJQTT"
+        };
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'hd2d-pixel-hangout';
         let db = null;
         let auth = null;
@@ -308,8 +317,14 @@
 
         async function initFirebase() {
             try {
+                let firebaseConfig = null;
                 if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                    const firebaseConfig = JSON.parse(__firebase_config);
+                    firebaseConfig = JSON.parse(__firebase_config);
+                } else if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
+                    firebaseConfig = FIREBASE_CONFIG;
+                }
+
+                if (firebaseConfig) {
                     const app = initializeApp(firebaseConfig);
                     auth = getAuth(app);
                     db = getFirestore(app);
@@ -563,7 +578,7 @@
         // ==========================================
         function startRealtimeSync() {
             if (isOfflineDemo || !db || !currentUser) {
-                appendChatLog('시스템', '로컬 체험 모드입니다. (서버 연결 시 친구들과 실시간 동기화)', '#34D399');
+                appendChatLog('시스템', '로컬 체험 모드입니다. (Firebase 설정 시 친구들과 실시간 멀티플레이 가능)', '#34D399');
                 updatePlayerListUI();
                 return;
             }
