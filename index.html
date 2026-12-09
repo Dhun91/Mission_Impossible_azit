@@ -458,6 +458,7 @@
             hammerSwingDuration: 0.34,
             punchTimer: 0,
             punchDuration: 0.22,
+            punchBufferTimer: 0,
             heldItem: null,
             dir: 'down',
             walkFrame: 0,
@@ -924,58 +925,36 @@
             if (elapsed < 0.32) {
                 const t = elapsed / 0.32;
                 const ease = t * t * (3 - 2 * t);
-                return {
-                    active: true,
-                    pitch: -0.35 - 0.65 * ease,
-                    reach: 0.95 - 0.25 * ease,
-                    dropY: 0.12 + 0.18 * ease
-                };
+                return { active: true, pitch: -0.35 - ease * 0.65, reach: 0.95 - ease * 0.25, dropY: 0.12 - ease * 0.12 };
             }
-            const t = (elapsed - 0.32) / 0.68;
-            const slam = 1 - Math.pow(1 - Math.min(1, t), 2.5);
-            return {
-                active: true,
-                pitch: -1.0 + 2.35 * slam,
-                reach: 0.7 + 1.55 * slam,
-                dropY: 0.3 - 0.72 * slam
-            };
+            if (elapsed < 0.44) {
+                return { active: true, pitch: -1.0, reach: 0.72, dropY: -0.02 };
+            }
+            const t = Math.min(1, (elapsed - 0.44) / 0.56);
+            const slam = 1 - Math.pow(1 - t, 3);
+            return { active: true, pitch: -1.0 + slam * 1.65, reach: 0.72 + slam * 1.15, dropY: -0.02 - slam * 0.32 };
         }
 
-        async function executeHammerSwing() {
-            if (!state.joined || state.hammerActiveTimer <= 0) return;
+        function executeHammerSwing() {
             state.hammerSwingTimer = state.hammerSwingDuration;
             playSound('punch');
 
-            if (!isOfflineDemo && db && currentUser) {
-                try {
-                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
-                    await addDoc(eventsCol, {
-                        type: 'hammer_swing',
-                        senderId: state.myId,
-                        createdAt: Date.now()
-                    });
-                } catch (e) {}
-            }
-
-            // 일반 펀치 사거리(3.5)보다 긴 망치 사거리(6.2)
             const { fx, fz } = getFacingVector2D();
             const hammerRange = 6.2;
-            const hitCenterX = state.x + fx * 3.1;
-            const hitCenterZ = state.zPos + fz * 3.1;
-            const hitRadius = 3.4;
-            const groundY = getTerrainHeight(state.x, state.zPos);
-            spawnImpactRing(hitCenterX, groundY + state.jumpY, hitCenterZ, 0xfacc15, 3.8);
+            const stunDuration = 1.0;
 
             const scDx = SCARECROW.x - state.x;
             const scDz = SCARECROW.z - state.zPos;
             const scDist = Math.hypot(scDx, scDz);
             if (scDist <= hammerRange && scDist > 0.001) {
                 const scDot = (scDx / scDist) * fx + (scDz / scDist) * fz;
-                if (scDot > 0.1) {
+                if (scDot > 0.05) {
                     hitScarecrow(scDx / scDist, scDz / scDist);
                 }
             }
 
+            let bestTarget = null;
+            let bestDist = Infinity;
             for (const [pid, p] of Object.entries(state.players)) {
                 const px = p.renderX ?? p.x ?? 0;
                 const pz = p.renderZ ?? p.zPos ?? 0;
@@ -984,55 +963,75 @@
                 const dist = Math.hypot(dx, dz);
                 if (dist <= hammerRange && dist > 0.001) {
                     const dot = (dx / dist) * fx + (dz / dist) * fz;
-                    if (dot > 0.1 || Math.hypot(px - hitCenterX, pz - hitCenterZ) <= hitRadius) {
-                        p.stunTimer = Math.max(p.stunTimer || 0, 1.0);
-                        if (!isOfflineDemo && db && currentUser) {
-                            try {
-                                const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
-                                await addDoc(eventsCol, {
-                                    type: 'hammer_stun',
-                                    senderId: state.myId,
-                                    senderName: state.myNickname,
-                                    targetId: pid,
-                                    duration: 1.0,
-                                    createdAt: Date.now()
-                                });
-                            } catch (e) {}
-                        }
+                    if (dot > 0.1 && dist < bestDist) {
+                        bestDist = dist;
+                        bestTarget = { id: pid, player: p, dx, dz, dist };
                     }
                 }
             }
+
+            if (bestTarget) {
+                bestTarget.player.stunTimer = stunDuration;
+                playSound('hit');
+                showToast(`🔨 ${bestTarget.player.nickname || '대상'}을(를) 뿅망치로 ${stunDuration}초 스턴!`);
+
+                if (!isOfflineDemo && db && currentUser) {
+                    try {
+                        const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                        addDoc(eventsCol, {
+                            type: 'hammer_stun',
+                            senderId: state.myId,
+                            senderName: state.myNickname,
+                            targetId: bestTarget.id,
+                            duration: stunDuration,
+                            createdAt: Date.now()
+                        });
+                    } catch (err) {
+                        console.error("뿅망치 스턴 이벤트 전송 실패:", err);
+                    }
+                }
+            }
+
+            if (!isOfflineDemo && db && currentUser) {
+                try {
+                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                    addDoc(eventsCol, {
+                        type: 'hammer_swing',
+                        senderId: state.myId,
+                        createdAt: Date.now()
+                    });
+                } catch (err) {}
+            }
         }
 
-        function hitScarecrow(dirX, dirZ) {
-            SCARECROW.hits += 1;
-            SCARECROW.hitAnimTimer = SCARECROW.hitAnimDuration;
-            SCARECROW.hitDirX = dirX;
-            SCARECROW.hitDirZ = dirZ;
-            refreshScarecrowLabel();
-            playSound('hit');
-            showToast(`🥊 허수아비 적중! (누적 ${SCARECROW.hits}회)`);
-        }
-
-        async function triggerPunch() {
+        function triggerPunch() {
             if (!state.joined) return;
             if (state.hammerActiveTimer > 0) {
-                await executeHammerSwing();
+                executeHammerSwing();
                 return;
             }
+            // 짧은 연타 입력 버퍼: 펀치 모션 종료 직전 입력을 예약해 연속 타격 지연 방지
+            if (state.punchTimer > 0.05) {
+                state.punchBufferTimer = 0.14;
+                return;
+            }
+
             state.punchTimer = state.punchDuration;
+            state.punchBufferTimer = 0;
             playSound('punch');
 
             const { fx, fz } = getFacingVector2D();
-            const punchRange = 3.5;
-            const knockSpeed = 12.5;
+            const punchRange = 4.0;
+            const knockSpeed = 14.5;
+            const groundY = getTerrainHeight(state.x, state.zPos);
+            spawnImpactRing(state.x + fx * 1.15, groundY + state.jumpY + 0.55, state.zPos + fz * 1.15, 0xf87171, 1.8);
 
             const scDx = SCARECROW.x - state.x;
             const scDz = SCARECROW.z - state.zPos;
             const scDist = Math.hypot(scDx, scDz);
             if (scDist <= punchRange && scDist > 0.001) {
                 const scDot = (scDx / scDist) * fx + (scDz / scDist) * fz;
-                if (scDot > 0.15) {
+                if (scDot > 0.02) {
                     hitScarecrow(scDx / scDist, scDz / scDist);
                 }
             }
@@ -1047,7 +1046,7 @@
                 const dist = Math.hypot(dx, dz);
                 if (dist <= punchRange && dist > 0.001) {
                     const dot = (dx / dist) * fx + (dz / dist) * fz;
-                    if (dot > 0.2 && dist < bestDist) {
+                    if (dot > 0.05 && dist < bestDist) {
                         bestDist = dist;
                         bestTarget = { id: pid, player: p, dx, dz, dist };
                     }
@@ -1057,32 +1056,42 @@
             if (bestTarget) {
                 const pushX = (bestTarget.dx / bestTarget.dist) * knockSpeed;
                 const pushZ = (bestTarget.dz / bestTarget.dist) * knockSpeed;
-                if (isOfflineDemo || !db || !currentUser) {
-                    bestTarget.player.targetX = (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.28;
-                    bestTarget.player.targetZ = (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.28;
-                    bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.55);
-                    playSound('hit');
-                    showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
-                    return;
-                }
-                try {
-                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
-                    await addDoc(eventsCol, {
-                        type: 'punch_hit',
-                        senderId: state.myId,
-                        senderName: state.myNickname,
-                        targetId: bestTarget.id,
-                        pushX: Number(pushX.toFixed(2)),
-                        pushZ: Number(pushZ.toFixed(2)),
-                        liftVy: Number((JUMP_FORCE * 0.65).toFixed(2)),
-                        createdAt: Date.now()
-                    });
-                    playSound('hit');
-                    showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
-                } catch (err) {
-                    console.error("펀치 이벤트 전송 실패:", err);
+
+                // 선행 예측(Client-Side Prediction): 네트워크 응답 전에도 내 화면에서 즉시 밀려나고 뜨도록 반영
+                bestTarget.player.targetX = (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.34;
+                bestTarget.player.targetZ = (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.34;
+                bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.75);
+                playSound('hit');
+                showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
+
+                if (!isOfflineDemo && db && currentUser) {
+                    try {
+                        const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                        addDoc(eventsCol, {
+                            type: 'punch_hit',
+                            senderId: state.myId,
+                            senderName: state.myNickname,
+                            targetId: bestTarget.id,
+                            pushX: Number(pushX.toFixed(2)),
+                            pushZ: Number(pushZ.toFixed(2)),
+                            liftVy: Number((JUMP_FORCE * 0.72).toFixed(2)),
+                            createdAt: Date.now()
+                        });
+                    } catch (err) {
+                        console.error("펀치 이벤트 전송 실패:", err);
+                    }
                 }
             }
+        }
+
+        function hitScarecrow(dirX, dirZ) {
+            SCARECROW.hits += 1;
+            SCARECROW.hitAnimTimer = SCARECROW.hitAnimDuration;
+            SCARECROW.hitDirX = dirX;
+            SCARECROW.hitDirZ = dirZ;
+            refreshScarecrowLabel();
+            playSound('hit');
+            showToast(`🥊 허수아비 적중! (누적 ${SCARECROW.hits}회)`);
         }
 
         function createDroppedItemLabel(icon, name) {
@@ -2778,6 +2787,12 @@
 
             if (state.punchTimer > 0) {
                 state.punchTimer = Math.max(0, state.punchTimer - dt);
+                if (state.punchTimer === 0 && state.punchBufferTimer > 0) {
+                    state.punchBufferTimer = 0;
+                    triggerPunch();
+                }
+            } else if (state.punchBufferTimer > 0) {
+                state.punchBufferTimer = Math.max(0, state.punchBufferTimer - dt);
             }
 
             if (state.hammerActiveTimer > 0) {
@@ -2905,9 +2920,9 @@
                 const dz = p.targetZ - p.renderZ;
                 const dJump = (p.targetJumpY || 0) - (p.renderJumpY || 0);
 
-                p.renderX += dx * Math.min(1, dt * 12);
-                p.renderZ += dz * Math.min(1, dt * 12);
-                p.renderJumpY = (p.renderJumpY || 0) + dJump * Math.min(1, dt * 14);
+                p.renderX += dx * Math.min(1, dt * 18);
+                p.renderZ += dz * Math.min(1, dt * 18);
+                p.renderJumpY = (p.renderJumpY || 0) + dJump * Math.min(1, dt * 20);
 
                 if (Math.hypot(dx, dz) > 0.05) {
                     p.walkFrame = (p.walkFrame || 0) + dt * 10;
