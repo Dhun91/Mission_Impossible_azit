@@ -663,11 +663,11 @@
                 return;
             }
 
+            syncMyState(true);
+
             const playersCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`);
             const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
             const guestbookCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_guestbook`);
-
-            syncMyState(true);
 
             state.unsubPlayers = onSnapshot(playersCol, (snapshot) => {
                 const now = Date.now();
@@ -682,11 +682,21 @@
                     if (docSnap.id !== state.myId) {
                         activeIds.add(docSnap.id);
                         const prev = state.players[docSnap.id];
+                        const isPredictedKnockback = prev && (prev.knockLockTimer || 0) > 0;
+                        const nextTargetX = isPredictedKnockback ? prev.targetX : data.x;
+                        const nextTargetZ = isPredictedKnockback ? prev.targetZ : data.zPos;
+                        const nextTargetJumpY = isPredictedKnockback
+                            ? Math.max(prev.targetJumpY || 0, data.jumpY || 0)
+                            : (data.jumpY || 0);
+
                         updatedPlayers[docSnap.id] = {
                             ...data,
-                            targetX: data.x,
-                            targetZ: data.zPos,
-                            targetJumpY: data.jumpY || 0,
+                            knockLockTimer: prev ? (prev.knockLockTimer || 0) : 0,
+                            predVx: prev ? (prev.predVx || 0) : 0,
+                            predVz: prev ? (prev.predVz || 0) : 0,
+                            targetX: nextTargetX,
+                            targetZ: nextTargetZ,
+                            targetJumpY: nextTargetJumpY,
                             renderX: prev ? prev.renderX : data.x,
                             renderZ: prev ? prev.renderZ : data.zPos,
                             renderJumpY: prev ? (prev.renderJumpY || 0) : (data.jumpY || 0)
@@ -1057,10 +1067,19 @@
                 const pushX = (bestTarget.dx / bestTarget.dist) * knockSpeed;
                 const pushZ = (bestTarget.dz / bestTarget.dist) * knockSpeed;
 
-                // 선행 예측(Client-Side Prediction): 네트워크 응답 전에도 내 화면에서 즉시 밀려나고 뜨도록 반영
-                bestTarget.player.targetX = (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.34;
-                bestTarget.player.targetZ = (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.34;
-                bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.75);
+                // 선행 예측(Client-Side Prediction): 넉백 잠금 타이머를 줘서 스냅샷이 이전 좌표로 되돌리지 않도록 보호
+                bestTarget.player.knockLockTimer = 0.36;
+                bestTarget.player.predVx = pushX * 0.72;
+                bestTarget.player.predVz = pushZ * 0.72;
+                bestTarget.player.targetX = Math.max(
+                    -WORLD_BOUND,
+                    Math.min(WORLD_BOUND, (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.42)
+                );
+                bestTarget.player.targetZ = Math.max(
+                    -WORLD_BOUND,
+                    Math.min(WORLD_BOUND, (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.42)
+                );
+                bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.85);
                 playSound('hit');
                 showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
 
@@ -1403,9 +1422,12 @@
                         const pushX = (dx / dist) * knockSpeed;
                         const pushZ = (dz / dist) * knockSpeed;
                         if (isOfflineDemo || !db || !currentUser) {
-                            p.targetX = (p.targetX ?? p.renderX) + pushX * 0.28;
-                            p.targetZ = (p.targetZ ?? p.renderZ) + pushZ * 0.28;
-                            p.targetJumpY = Math.max(p.targetJumpY || 0, 1.55);
+                            p.knockLockTimer = 0.42;
+                            p.predVx = pushX * 0.75;
+                            p.predVz = pushZ * 0.75;
+                            p.targetX = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, (p.targetX ?? p.renderX) + pushX * 0.36));
+                            p.targetZ = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, (p.targetZ ?? p.renderZ) + pushZ * 0.36));
+                            p.targetJumpY = Math.max(p.targetJumpY || 0, 1.65);
                             continue;
                         }
                         try {
@@ -2916,6 +2938,17 @@
 
             for (const id in state.players) {
                 const p = state.players[id];
+                if ((p.knockLockTimer || 0) > 0) {
+                    p.knockLockTimer = Math.max(0, p.knockLockTimer - dt);
+                }
+                if (Math.abs(p.predVx || 0) > 0.02 || Math.abs(p.predVz || 0) > 0.02) {
+                    p.targetX = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, (p.targetX ?? p.renderX) + (p.predVx || 0) * dt));
+                    p.targetZ = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, (p.targetZ ?? p.renderZ) + (p.predVz || 0) * dt));
+                    const pDecay = Math.exp(-9 * dt);
+                    p.predVx *= pDecay;
+                    p.predVz *= pDecay;
+                }
+
                 const dx = p.targetX - p.renderX;
                 const dz = p.targetZ - p.renderZ;
                 const dJump = (p.targetJumpY || 0) - (p.renderJumpY || 0);
