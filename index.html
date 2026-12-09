@@ -105,7 +105,7 @@
                 <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full retina-glass-light text-emerald-300 text-xs font-medium tracking-wide mb-3">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>HD-2D PIXEL HILL HANGOUT</span>
-                    <span class="px-1.5 py-0.5 rounded-md bg-emerald-400/20 text-emerald-200 font-pixel text-[11px]">v0.0.1</span>
+                    <span class="px-1.5 py-0.5 rounded-md bg-emerald-400/20 text-emerald-200 font-pixel text-[11px]">v0.0.2</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">우리들의 픽셀 언덕 아지트</h1>
                 <p class="text-slate-200/80 text-sm mt-1.5">푸른 꽃밭 언덕과 오두막 마을에서 친구들과 뛰놀아보세요</p>
@@ -900,14 +900,13 @@
             return { fx: 0, fz: 1 };
         }
 
-        function applyPunchKnockback(pushX, pushZ, attackerName, liftVy = JUMP_FORCE * 0.65) {
+        function applyPunchKnockback(pushX, pushZ, attackerName, liftVy = 0) {
             state.knockVx = pushX;
             state.knockVz = pushZ;
-            state.vy = Math.max(state.vy, liftVy);
-            if (state.jumpY <= 0) {
-        function applyPunchKnockback(pushX, pushZ, attackerName) {
-            state.knockVx = pushX;
-            state.knockVz = pushZ;
+            if (liftVy > 0) {
+                state.vy = Math.max(state.vy, liftVy);
+                if (state.jumpY <= 0) state.jumpY = 0.05;
+            }
             const groundY = getTerrainHeight(state.x, state.zPos);
             spawnImpactRing(state.x, groundY + state.jumpY + 0.5, state.zPos, 0xfde047, 1.4);
             playSound('hit');
@@ -1100,7 +1099,7 @@
                 if (!isOfflineDemo && db && currentUser) {
                     try {
                         const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
-                        await addDoc(eventsCol, {
+                        addDoc(eventsCol, {
                             type: 'punch_hit',
                             senderId: state.myId,
                             senderName: state.myNickname,
@@ -2853,16 +2852,6 @@
                 state.knockVx *= damping;
                 state.knockVz *= damping;
                 syncMyState(false);
-            }
-
-            let inputX = 0;
-            let inputZ = 0;
-            const isStunned = state.stunTimer > 0;
-            if (!isStunned) {
-                if (keys.w || keys.ArrowUp) inputZ -= 1;
-                if (keys.s || keys.ArrowDown) inputZ += 1;
-                if (keys.a || keys.ArrowLeft) inputX -= 1;
-                if (keys.d || keys.ArrowRight) inputX += 1;
             }
 
             let inputX = 0;
