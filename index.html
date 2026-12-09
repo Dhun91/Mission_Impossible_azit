@@ -685,8 +685,11 @@
                         activeIds.add(docSnap.id);
                         const prev = state.players[docSnap.id];
                         const isPredictedKnockback = prev && (prev.knockLockTimer || 0) > 0;
-                        const nextTargetX = isPredictedKnockback ? prev.targetX : data.x;
-                        const nextTargetZ = isPredictedKnockback ? prev.targetZ : data.zPos;
+                        const distToServer = prev ? Math.hypot((data.x ?? 0) - prev.targetX, (data.zPos ?? 0) - prev.targetZ) : 0;
+                        const serverCaughtUp = distToServer < 0.35;
+                        const keepPredictedPos = prev && (isPredictedKnockback || ((prev.keepPushedUntil || 0) > now && !serverCaughtUp));
+                        const nextTargetX = keepPredictedPos ? prev.targetX : data.x;
+                        const nextTargetZ = keepPredictedPos ? prev.targetZ : data.zPos;
                         const nextTargetJumpY = isPredictedKnockback
                             ? Math.max(prev.targetJumpY || 0, data.jumpY || 0)
                             : (data.jumpY || 0);
@@ -694,6 +697,7 @@
                         updatedPlayers[docSnap.id] = {
                             ...data,
                             knockLockTimer: prev ? (prev.knockLockTimer || 0) : 0,
+                            keepPushedUntil: keepPredictedPos ? (prev.keepPushedUntil || 0) : 0,
                             predVx: prev ? (prev.predVx || 0) : 0,
                             predVz: prev ? (prev.predVz || 0) : 0,
                             targetX: nextTargetX,
@@ -907,8 +911,6 @@
                 state.vy = Math.max(state.vy, liftVy);
                 if (state.jumpY <= 0) state.jumpY = 0.05;
             }
-            const groundY = getTerrainHeight(state.x, state.zPos);
-            spawnImpactRing(state.x, groundY + state.jumpY + 0.5, state.zPos, 0xfde047, 1.4);
             playSound('hit');
             showToast(`🥊 ${attackerName}의 펀치에 살짝 밀렸습니다!`);
             syncMyState(true);
@@ -1037,8 +1039,6 @@
             const { fx, fz } = getFacingVector2D();
             const punchRange = 4.0;
             const knockSpeed = 5.2;
-            const groundY = getTerrainHeight(state.x, state.zPos);
-            spawnImpactRing(state.x + fx * 1.15, groundY + state.jumpY + 0.55, state.zPos + fz * 1.15, 0xf87171, 1.8);
 
             const scDx = SCARECROW.x - state.x;
             const scDz = SCARECROW.z - state.zPos;
@@ -1072,19 +1072,12 @@
                 const dirZ = bestTarget.dz / bestTarget.dist;
                 const pushX = dirX * knockSpeed;
                 const pushZ = dirZ * knockSpeed;
-                const hitGroundY = getTerrainHeight(bestTarget.player.renderX ?? bestTarget.player.x ?? 0, bestTarget.player.renderZ ?? bestTarget.player.zPos ?? 0);
-                spawnImpactRing(
-                    bestTarget.player.renderX ?? bestTarget.player.x ?? 0,
-                    hitGroundY + (bestTarget.player.renderJumpY || 0) + 0.65,
-                    bestTarget.player.renderZ ?? bestTarget.player.zPos ?? 0,
-                    0xfbbf24,
-                    1.6
-                );
 
-                // 타격 방향의 반대쪽(공격자에서 멀어지는 방향)으로 살짝 밀어내는 선행 예측
-                bestTarget.player.knockLockTimer = 0.16;
-                bestTarget.player.predVx = pushX * 0.55;
-                bestTarget.player.predVz = pushZ * 0.55;
+                // 타격 방향의 반대쪽(공격자에서 멀어지는 방향)으로 살짝 밀려난 위치 유지
+                bestTarget.player.knockLockTimer = 0.45;
+                bestTarget.player.keepPushedUntil = Date.now() + 1400;
+                bestTarget.player.predVx = pushX * 0.45;
+                bestTarget.player.predVz = pushZ * 0.45;
                 bestTarget.player.targetX = Math.max(
                     -WORLD_BOUND,
                     Math.min(WORLD_BOUND, (bestTarget.player.targetX ?? bestTarget.player.renderX) + dirX * 0.85)
@@ -2851,107 +2844,12 @@
                 const damping = Math.exp(-16 * dt);
                 state.knockVx *= damping;
                 state.knockVz *= damping;
-                syncMyState(false);
-            }
-
-            let inputX = 0;
-            let inputZ = 0;
-            const isStunned = state.stunTimer > 0;
-            const inputScale = (state.knockInputLockTimer || 0) > 0 ? 0.25 : 1.0;
-            if (!isStunned) {
-                if (keys.w || keys.ArrowUp) inputZ -= 1;
-                if (keys.s || keys.ArrowDown) inputZ += 1;
-                if (keys.a || keys.ArrowLeft) inputX -= 1;
-                if (keys.d || keys.ArrowRight) inputX += 1;
-                inputX *= inputScale;
-                inputZ *= inputScale;
-            }
-
-            if (inputX !== 0 || inputZ !== 0) {
-                const len = Math.hypot(inputX, inputZ);
-                inputX /= len;
-                inputZ /= len;
-
-                const sinY = Math.sin(camYaw);
-                const cosY = Math.cos(camYaw);
-                const moveX = inputX * cosY + inputZ * sinY;
-                const moveZ = -inputX * sinY + inputZ * cosY;
-
-                if (Math.abs(inputX) > Math.abs(inputZ)) {
-                    state.dir = inputX > 0 ? 'right' : 'left';
+                if (Math.abs(state.knockVx) <= 0.05 && Math.abs(state.knockVz) <= 0.05) {
+                    state.knockVx = 0;
+                    state.knockVz = 0;
+                    syncMyState(true);
                 } else {
-                    state.dir = inputZ > 0 ? 'down' : 'up';
-                }
-
-                const nextX = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.x + moveX * PLAYER_SPEED * dt));
-                const nextZ = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.zPos + moveZ * PLAYER_SPEED * dt));
-                state.x = nextX;
-                state.zPos = nextZ;
-
-                state.walkFrame += dt * 10;
-                syncMyState(false);
-            } else {
-                state.walkFrame = 0;
-            }
-
-            const myEntity = playerMeshes[state.myId];
-            if (myEntity) {
-                const groundY = getTerrainHeight(state.x, state.zPos);
-                myEntity.group.position.set(state.x, groundY, state.zPos);
-                myEntity.sprite.position.y = 1.25 + state.jumpY;
-
-                const punchProgress = state.punchTimer > 0 ? (state.punchTimer / state.punchDuration) : 0;
-                updatePunchGloveVisual(myEntity.gloveSprite, state.dir, punchProgress);
-                if (myEntity.gloveSprite) {
-                    myEntity.gloveSprite.position.y += state.jumpY;
-                }
-
-                const hasHammer = state.hammerActiveTimer > 0;
-                const actionPunchProgress = (!hasHammer && state.punchTimer > 0) ? (state.punchTimer / state.punchDuration) : 0;
-                updatePunchGloveVisual(myEntity.gloveSprite, state.dir, actionPunchProgress);
-                if (myEntity.gloveSprite && myEntity.gloveSprite.visible) {
-                    myEntity.gloveSprite.position.y += state.jumpY;
-                }
-
-                const swingProgress = (hasHammer && state.hammerSwingTimer > 0)
-                    ? (state.hammerSwingTimer / state.hammerSwingDuration)
-                    : 0;
-                updateActionHammerVisual(myEntity.actionHammer, state.dir, state.jumpY, swingProgress, hasHammer);
-
-                if (myEntity.stunStarsGroup) {
-                    const stunnedNow = state.stunTimer > 0;
-                    myEntity.stunStarsGroup.visible = stunnedNow;
-                    if (stunnedNow) {
-                        myEntity.stunStarsGroup.position.set(0, 2.95 + state.jumpY, 0);
-                        myEntity.stunStarsGroup.rotation.y = time * 6.5;
-                        myEntity.stunStarsGroup.children.forEach((st, idx) => {
-                            st.rotation.y = time * 8 + idx;
-                        });
-                    }
-                }
-
-                const sScale = Math.max(0.45, 1 - state.jumpY * 0.14);
-                myEntity.shadowMesh.scale.setScalar(sScale);
-
-                const activeMsg = Date.now() < state.chatExpiresAt ? state.chatMessage : '';
-                const stepFrame = (state.walkFrame > 0 && state.jumpY === 0) ? (Math.floor(state.walkFrame) % 2) : 0;
-                const isPunching = state.punchTimer > 0;
-                const sig = `${state.myAvatar}|${state.myColor}|${state.dir}|${stepFrame}|${state.jumpY > 0}|${isPunching}|${state.myNickname}|${activeMsg}`;
-
-                if (myEntity.lastRenderSig !== sig) {
-                    myEntity.lastRenderSig = sig;
-                    drawPixelCharacterToCanvas(myEntity.ctx, 360, 300, {
-                        avatar: state.myAvatar,
-                        scarfColor: state.myColor,
-                        dir: state.dir,
-                        stepFrame,
-                        isAirborne: state.jumpY > 0,
-                        isPunching,
-                        nickname: state.myNickname,
-                        isMe: true,
-                        chatMsg: activeMsg
-                    });
-                    myEntity.tex.needsUpdate = true;
+                    syncMyState(false);
                 }
             }
 
