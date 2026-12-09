@@ -102,9 +102,10 @@
 
         <div class="retina-glass rounded-3xl w-full max-w-md p-7 sm:p-8 relative z-10 animate-modal-pop">
             <div class="text-center mb-7">
-                <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full retina-glass-light text-emerald-300 text-xs font-medium tracking-wide mb-3">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full retina-glass-light text-emerald-300 text-xs font-medium tracking-wide mb-3">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>HD-2D PIXEL HILL HANGOUT</span>
+                    <span class="px-1.5 py-0.5 rounded-md bg-emerald-400/20 text-emerald-200 font-pixel text-[11px]">v0.0.1</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">우리들의 픽셀 언덕 아지트</h1>
                 <p class="text-slate-200/80 text-sm mt-1.5">푸른 꽃밭 언덕과 오두막 마을에서 친구들과 뛰놀아보세요</p>
@@ -904,13 +905,13 @@
             state.knockVz = pushZ;
             state.vy = Math.max(state.vy, liftVy);
             if (state.jumpY <= 0) {
-                state.jumpY = 0.12;
-            }
-            state.knockInputLockTimer = Math.max(state.knockInputLockTimer || 0, 0.14);
+        function applyPunchKnockback(pushX, pushZ, attackerName) {
+            state.knockVx = pushX;
+            state.knockVz = pushZ;
             const groundY = getTerrainHeight(state.x, state.zPos);
-            spawnImpactRing(state.x, groundY + state.jumpY + 0.5, state.zPos, 0xfde047, 2.2);
+            spawnImpactRing(state.x, groundY + state.jumpY + 0.5, state.zPos, 0xfde047, 1.4);
             playSound('hit');
-            showToast(`🥊 ${attackerName}의 펀치에 날아갔습니다!`);
+            showToast(`🥊 ${attackerName}의 펀치에 살짝 밀렸습니다!`);
             syncMyState(true);
         }
 
@@ -1036,7 +1037,7 @@
 
             const { fx, fz } = getFacingVector2D();
             const punchRange = 4.0;
-            const knockSpeed = 14.5;
+            const knockSpeed = 5.2;
             const groundY = getTerrainHeight(state.x, state.zPos);
             spawnImpactRing(state.x + fx * 1.15, groundY + state.jumpY + 0.55, state.zPos + fz * 1.15, 0xf87171, 1.8);
 
@@ -1068,44 +1069,44 @@
             }
 
             if (bestTarget) {
-                const pushX = (bestTarget.dx / bestTarget.dist) * knockSpeed;
-                const pushZ = (bestTarget.dz / bestTarget.dist) * knockSpeed;
+                const dirX = bestTarget.dx / bestTarget.dist;
+                const dirZ = bestTarget.dz / bestTarget.dist;
+                const pushX = dirX * knockSpeed;
+                const pushZ = dirZ * knockSpeed;
                 const hitGroundY = getTerrainHeight(bestTarget.player.renderX ?? bestTarget.player.x ?? 0, bestTarget.player.renderZ ?? bestTarget.player.zPos ?? 0);
                 spawnImpactRing(
                     bestTarget.player.renderX ?? bestTarget.player.x ?? 0,
                     hitGroundY + (bestTarget.player.renderJumpY || 0) + 0.65,
                     bestTarget.player.renderZ ?? bestTarget.player.zPos ?? 0,
                     0xfbbf24,
-                    2.4
+                    1.6
                 );
 
-                // 선행 예측(Client-Side Prediction): 넉백 잠금 타이머를 줘서 스냅샷이 이전 좌표로 되돌리지 않도록 보호
-                bestTarget.player.knockLockTimer = 0.36;
-                bestTarget.player.predVx = pushX * 0.72;
-                bestTarget.player.predVz = pushZ * 0.72;
+                // 타격 방향의 반대쪽(공격자에서 멀어지는 방향)으로 살짝 밀어내는 선행 예측
+                bestTarget.player.knockLockTimer = 0.16;
+                bestTarget.player.predVx = pushX * 0.55;
+                bestTarget.player.predVz = pushZ * 0.55;
                 bestTarget.player.targetX = Math.max(
                     -WORLD_BOUND,
-                    Math.min(WORLD_BOUND, (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.42)
+                    Math.min(WORLD_BOUND, (bestTarget.player.targetX ?? bestTarget.player.renderX) + dirX * 0.85)
                 );
                 bestTarget.player.targetZ = Math.max(
                     -WORLD_BOUND,
-                    Math.min(WORLD_BOUND, (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.42)
+                    Math.min(WORLD_BOUND, (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + dirZ * 0.85)
                 );
-                bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.85);
                 playSound('hit');
-                showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
+                showToast(`🥊 ${bestTarget.player.nickname || '대상'}을(를) 살짝 밀어냈습니다!`);
 
                 if (!isOfflineDemo && db && currentUser) {
                     try {
                         const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
-                        addDoc(eventsCol, {
+                        await addDoc(eventsCol, {
                             type: 'punch_hit',
                             senderId: state.myId,
                             senderName: state.myNickname,
                             targetId: bestTarget.id,
                             pushX: Number(pushX.toFixed(2)),
                             pushZ: Number(pushZ.toFixed(2)),
-                            liftVy: Number((JUMP_FORCE * 0.72).toFixed(2)),
                             createdAt: Date.now()
                         });
                     } catch (err) {
@@ -2848,10 +2849,20 @@
             if (Math.abs(state.knockVx) > 0.01 || Math.abs(state.knockVz) > 0.01) {
                 state.x = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.x + state.knockVx * dt));
                 state.zPos = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.zPos + state.knockVz * dt));
-                const damping = Math.exp(-10 * dt);
+                const damping = Math.exp(-16 * dt);
                 state.knockVx *= damping;
                 state.knockVz *= damping;
                 syncMyState(false);
+            }
+
+            let inputX = 0;
+            let inputZ = 0;
+            const isStunned = state.stunTimer > 0;
+            if (!isStunned) {
+                if (keys.w || keys.ArrowUp) inputZ -= 1;
+                if (keys.s || keys.ArrowDown) inputZ += 1;
+                if (keys.a || keys.ArrowLeft) inputX -= 1;
+                if (keys.d || keys.ArrowRight) inputX += 1;
             }
 
             let inputX = 0;
