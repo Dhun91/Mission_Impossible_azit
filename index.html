@@ -309,6 +309,7 @@
     <!-- Firebase SDK 및 HD-2D 게임 로직 -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { 
             getFirestore, doc, setDoc, deleteDoc, onSnapshot, 
@@ -318,29 +319,44 @@
         // ==========================================
         // 1. Firebase 초기화 및 인증 설정
         // ==========================================
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'hd2d-pixel-hangout';
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyC4oIs0hFJN2Dsr20DtlEexxcUKd60lJuk",
+            authDomain: "mission-impossible-azit.firebaseapp.com",
+            projectId: "mission-impossible-azit",
+            storageBucket: "mission-impossible-azit.firebasestorage.app",
+            messagingSenderId: "74550103153",
+            appId: "1:74550103153:web:407271a0ba7a2196fd1fd0",
+            measurementId: "G-JZ3NCRJQTT"
+        };
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'mission-impossible-azit';
         let db = null;
         let auth = null;
+        let analytics = null;
         let currentUser = null;
         let isOfflineDemo = false;
 
         async function initFirebase() {
             try {
-                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                    const firebaseConfig = JSON.parse(__firebase_config);
-                    const app = initializeApp(firebaseConfig);
-                    auth = getAuth(app);
-                    db = getFirestore(app);
+                const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                    ? JSON.parse(__firebase_config)
+                    : DEFAULT_FIREBASE_CONFIG;
 
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await signInWithCustomToken(auth, __initial_auth_token);
-                    } else {
-                        await signInAnonymously(auth);
-                    }
-                    currentUser = auth.currentUser;
-                } else {
-                    isOfflineDemo = true;
+                const app = initializeApp(firebaseConfig);
+                try {
+                    analytics = getAnalytics(app);
+                } catch (analyticsErr) {
+                    console.warn("Analytics 초기화 생략:", analyticsErr);
                 }
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
             } catch (err) {
                 console.warn("Firebase 연결 실패, 로컬 모드로 전환합니다:", err);
                 isOfflineDemo = true;
