@@ -451,6 +451,7 @@
             vy: 0,
             knockVx: 0,
             knockVz: 0,
+            knockInputLockTimer: 0,
             stunTimer: 0,
             hammerActiveTimer: 0,
             hammerActiveDuration: 5.0,
@@ -905,6 +906,9 @@
             if (state.jumpY <= 0) {
                 state.jumpY = 0.12;
             }
+            state.knockInputLockTimer = Math.max(state.knockInputLockTimer || 0, 0.14);
+            const groundY = getTerrainHeight(state.x, state.zPos);
+            spawnImpactRing(state.x, groundY + state.jumpY + 0.5, state.zPos, 0xfde047, 2.2);
             playSound('hit');
             showToast(`🥊 ${attackerName}의 펀치에 날아갔습니다!`);
             syncMyState(true);
@@ -1066,6 +1070,14 @@
             if (bestTarget) {
                 const pushX = (bestTarget.dx / bestTarget.dist) * knockSpeed;
                 const pushZ = (bestTarget.dz / bestTarget.dist) * knockSpeed;
+                const hitGroundY = getTerrainHeight(bestTarget.player.renderX ?? bestTarget.player.x ?? 0, bestTarget.player.renderZ ?? bestTarget.player.zPos ?? 0);
+                spawnImpactRing(
+                    bestTarget.player.renderX ?? bestTarget.player.x ?? 0,
+                    hitGroundY + (bestTarget.player.renderJumpY || 0) + 0.65,
+                    bestTarget.player.renderZ ?? bestTarget.player.zPos ?? 0,
+                    0xfbbf24,
+                    2.4
+                );
 
                 // 선행 예측(Client-Side Prediction): 넉백 잠금 타이머를 줘서 스냅샷이 이전 좌표로 되돌리지 않도록 보호
                 bestTarget.player.knockLockTimer = 0.36;
@@ -2829,6 +2841,10 @@
                 state.stunTimer = Math.max(0, state.stunTimer - dt);
             }
 
+            if ((state.knockInputLockTimer || 0) > 0) {
+                state.knockInputLockTimer = Math.max(0, state.knockInputLockTimer - dt);
+            }
+
             if (Math.abs(state.knockVx) > 0.01 || Math.abs(state.knockVz) > 0.01) {
                 state.x = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.x + state.knockVx * dt));
                 state.zPos = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.zPos + state.knockVz * dt));
@@ -2841,11 +2857,14 @@
             let inputX = 0;
             let inputZ = 0;
             const isStunned = state.stunTimer > 0;
+            const inputScale = (state.knockInputLockTimer || 0) > 0 ? 0.25 : 1.0;
             if (!isStunned) {
                 if (keys.w || keys.ArrowUp) inputZ -= 1;
                 if (keys.s || keys.ArrowDown) inputZ += 1;
                 if (keys.a || keys.ArrowLeft) inputX -= 1;
                 if (keys.d || keys.ArrowRight) inputX += 1;
+                inputX *= inputScale;
+                inputZ *= inputScale;
             }
 
             if (inputX !== 0 || inputZ !== 0) {
