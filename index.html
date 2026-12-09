@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>미션방 놀이터
-    </title>
+    <title>우리들의 픽셀 아지트 - HD-2D 미니 놀이터</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
@@ -203,6 +202,7 @@
                     <div class="flex items-center justify-between"><span class="text-slate-200">언덕 이동</span><span class="px-2 py-0.5 rounded-md bg-white/15 font-medium text-white">WASD / 방향키</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">점프</span><span class="px-2 py-0.5 rounded-md bg-emerald-500/25 text-emerald-200 font-medium">Space</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">펀치</span><span class="px-2 py-0.5 rounded-md bg-rose-500/25 text-rose-200 font-medium">F</span></div>
+                    <div class="flex items-center justify-between"><span class="text-slate-200">아이템 사용</span><span class="px-2 py-0.5 rounded-md bg-purple-500/25 text-purple-200 font-medium">Z</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">말풍선</span><span class="px-2 py-0.5 rounded-md bg-white/15 font-medium text-white">Enter</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">상호작용</span><span class="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-200 font-medium">E</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-200">시점 회전</span><span class="px-2 py-0.5 rounded-md bg-sky-500/25 text-sky-200 font-medium">마우스 드래그</span></div>
@@ -218,10 +218,22 @@
             </div>
         </div>
 
+        <!-- 보유 아이템 슬롯 & 사용 버튼 -->
+        <div id="held-item-hud" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-20 retina-glass rounded-2xl px-4 py-2 flex items-center gap-3 text-xs animate-modal-pop">
+            <span id="held-item-icon" class="text-lg">🪄</span>
+            <div class="flex flex-col">
+                <span class="text-[10px] text-emerald-300 font-semibold">보유 아이템</span>
+                <span id="held-item-name" class="text-white font-bold">지팡이</span>
+            </div>
+            <button type="button" id="btn-use-item" class="glass-btn rounded-xl px-3 py-1.5 bg-gradient-to-r from-amber-300 to-amber-500 text-slate-950 font-bold text-xs">
+                사용 (Z)
+            </button>
+        </div>
+
         <!-- 하단 좌측: 채팅 로그 & 입력창 (레티나 글라스) -->
         <div class="absolute bottom-4 left-4 z-20 w-[calc(100%-32px)] sm:w-80 flex flex-col gap-2 animate-modal-pop">
             <div id="chat-log" class="retina-glass rounded-2xl p-3.5 h-32 sm:h-40 overflow-y-auto text-xs space-y-1.5 pointer-events-auto">
-                <div class="text-emerald-300 font-medium">✨ 꽃밭 언덕 아지트에 입장했습니다! 마우스 드래그로 풍경을 둘러보고 Space로 점프, F로 펀치를 날려보세요.</div>
+                <div class="text-emerald-300 font-medium">✨ 꽃밭 언덕 아지트에 입장했습니다! 마우스 드래그로 풍경을 둘러보고 Space로 점프, F로 펀치해보세요.</div>
             </div>
 
             <form id="chat-form" class="flex gap-2">
@@ -233,16 +245,16 @@
             </form>
         </div>
 
-        <!-- 모바일 전용 가상 조이스틱, 펀치, 점프 & 상호작용 버튼 -->
+        <!-- 모바일 전용 가상 조이스틱, 점프, 펀치 & 상호작용 버튼 -->
         <div class="md:hidden fixed bottom-24 right-4 z-20 flex flex-col items-end gap-2.5">
             <div class="flex gap-2">
-                <button id="btn-mobile-punch" class="retina-glass glass-btn w-12 h-12 rounded-2xl text-rose-300 text-xs font-bold flex flex-col items-center justify-center">
-                    <span>🥊</span>
-                    <span>펀치</span>
-                </button>
                 <button id="btn-mobile-jump" class="retina-glass glass-btn w-12 h-12 rounded-2xl text-emerald-300 text-xs font-bold flex flex-col items-center justify-center">
                     <span>▲</span>
                     <span>점프</span>
+                </button>
+                <button id="btn-mobile-punch" class="glass-btn w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-400 to-rose-600 text-white text-xs font-bold flex flex-col items-center justify-center shadow-lg">
+                    <span>🥊</span>
+                    <span>펀치</span>
                 </button>
                 <button id="btn-mobile-interact" class="glass-btn w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 text-xs font-bold flex flex-col items-center justify-center shadow-lg">
                     <span>★</span>
@@ -361,9 +373,17 @@
                 } else if (type === 'punch') {
                     synth.triggerAttackRelease("G3", "32n", now);
                     synth.triggerAttackRelease("C3", "16n", now + 0.04);
+                } else if (type === 'meteor') {
+                    synth.triggerAttackRelease("C2", "8n", now);
+                    synth.triggerAttackRelease("G1", "4n", now + 0.08);
+                    synth.triggerAttackRelease("D1", "2n", now + 0.16);
                 } else if (type === 'hit') {
                     synth.triggerAttackRelease("A3", "32n", now);
                     synth.triggerAttackRelease("D3", "16n", now + 0.045);
+                } else if (type === 'drop') {
+                    synth.triggerAttackRelease("E4", "32n", now);
+                    synth.triggerAttackRelease("A4", "32n", now + 0.045);
+                    synth.triggerAttackRelease("D5", "16n", now + 0.09);
                 } else if (type === 'chat') {
                     synth.triggerAttackRelease("C5", "32n", now);
                     synth.triggerAttackRelease("G5", "32n", now + 0.05);
@@ -380,7 +400,7 @@
         // ==========================================
         // 3. HD-2D 월드 지형 높이 함수 & 게임 상태
         // ==========================================
-        const WORLD_BOUND = 34; // 플레이 가능 반경 (-34 ~ +34)
+        const WORLD_BOUND = 34;
         const PLAYER_SPEED = 11.5;
         const GRAVITY = 38;
         const JUMP_FORCE = 14.5;
@@ -415,8 +435,14 @@
             vy: 0,
             knockVx: 0,
             knockVz: 0,
+            stunTimer: 0,
+            hammerActiveTimer: 0,
+            hammerActiveDuration: 5.0,
+            hammerSwingTimer: 0,
+            hammerSwingDuration: 0.34,
             punchTimer: 0,
             punchDuration: 0.22,
+            heldItem: null,
             dir: 'down',
             walkFrame: 0,
             chatMessage: '',
@@ -431,6 +457,36 @@
             jukeboxTrack: 0
         };
 
+        const SCARECROW = {
+            x: 5.5,
+            z: 5.0,
+            hits: 0,
+            hitAnimTimer: 0,
+            hitAnimDuration: 0.36,
+            hitDirX: 0,
+            hitDirZ: 1
+        };
+
+        const DROP_ITEM_TYPES = [
+            { id: 'wand', name: '지팡이', icon: '🪄', color: 0xa855f7 },
+            { id: 'hammery', name: '뿅망치', icon: '🔨', color: 0xfacc15 },
+            { id: 'bomb', name: '폭탄', icon: '💣', color: 0x334155 }
+        ];
+
+        const ITEM_DROPPER_POS = { x: 10, z: 2 };
+        const droppedItems = [];
+        const plantedBombs = [];
+        const activeEffects = [];
+        let cameraShakeTimer = 0;
+        let cameraShakeDuration = 0.45;
+        let cameraShakeIntensity = 0;
+
+        function triggerCameraShake(intensity = 0.65, duration = 0.45) {
+            cameraShakeIntensity = Math.max(cameraShakeIntensity, intensity);
+            cameraShakeDuration = duration;
+            cameraShakeTimer = duration;
+        }
+
         const JUKEBOX_TRACKS = [
             "🎵 8-Bit 꽃밭 언덕의 모험 테마",
             "🎶 레트로 오락실 보스전 BGM",
@@ -438,23 +494,32 @@
             "🌙 별빛 픽셀 마을 신스웨이브"
         ];
 
-        const BALANCE_QUESTIONS = [
-            "평생 여름만 있기 vs 평생 겨울만 있기",
-            "탄산 없는 콜라 마시기 vs 치즈 없는 피자 먹기",
-            "100억 받고 평생 스마트폰 금지 vs 그냥 지금대로 살기",
-            "과거로 돌아가기 vs 미래로 가보기",
-            "매일 1시간씩 순간이동 가능 vs 투명인간 1시간 가능",
-            "친구랑 똑같은 옷 입고 하루 종일 돌아다니기 vs 춤추면서 인사하기"
-        ];
-
         const INTERACTABLES = [
             { id: 'campfire', name: '도트 캠프파이어', icon: '🔥', x: 0, z: -2, radius: 4.2, prompt: '불 지피기 / 불멍' },
             { id: 'dice_table', name: '주사위 테이블', icon: '🎲', x: -10, z: 2, radius: 4.0, prompt: '주사위 굴리기 (1~100)' },
-            { id: 'balance_machine', name: '밸런스 뽑기통', icon: '🎰', x: 10, z: 2, radius: 4.0, prompt: '랜덤 밸런스 질문' },
+            { id: 'item_dropper', name: '아이템 드랍기', icon: '🎁', x: ITEM_DROPPER_POS.x, z: ITEM_DROPPER_POS.z, radius: 4.0, prompt: '랜덤 아이템 3종 드랍' },
             { id: 'jukebox', name: '픽셀 주크박스', icon: '📻', x: -12, z: -10, radius: 3.8, prompt: '8비트 BGM 변경' },
             { id: 'guestbook', name: '도트 방명록 칠판', icon: '📋', x: 11, z: -11, radius: 4.2, prompt: '방명록 읽기 & 쓰기' },
             { id: 'rps_arcade', name: '가위바위보 오락기', icon: '🕹️', x: 0, z: 12, radius: 4.0, prompt: '가위·바위·보 내기!' }
         ];
+
+        function updateHeldItemUI() {
+            const hud = document.getElementById('held-item-hud');
+            const iconEl = document.getElementById('held-item-icon');
+            const nameEl = document.getElementById('held-item-name');
+            if (!state.heldItem) {
+                hud.classList.add('hidden');
+                return;
+            }
+            const meta = DROP_ITEM_TYPES.find(t => t.id === state.heldItem);
+            if (!meta) {
+                hud.classList.add('hidden');
+                return;
+            }
+            iconEl.textContent = meta.icon;
+            nameEl.textContent = meta.name;
+            hud.classList.remove('hidden');
+        }
 
         // ==========================================
         // 4. UI 요소 바인딩 & 로비 이벤트
@@ -645,8 +710,23 @@
                         if (ev.senderId !== state.myId) playSound('chat');
                     } else if (ev.type === 'interact') {
                         handleSharedInteraction(ev);
+                    } else if (ev.type === 'item_drop') {
+                        if (ev.senderId !== state.myId) {
+                            spawnDroppedItem(ev.itemType, ev.x, ev.z, ev.dropId, ev.senderName, ev.startX, ev.startZ);
+                        }
+                    } else if (ev.type === 'item_pickup') {
+                        removeDroppedItemById(ev.dropId);
+                    } else if (ev.type === 'item_use') {
+                        handleSharedItemUse(ev);
                     } else if (ev.type === 'punch_hit' && ev.targetId === state.myId) {
-                        applyPunchKnockback(ev.pushX || 0, ev.pushZ || 0, ev.senderName || '친구');
+                        applyPunchKnockback(ev.pushX || 0, ev.pushZ || 0, ev.senderName || '친구', ev.liftVy);
+                    } else if (ev.type === 'hammer_stun' && ev.targetId === state.myId) {
+                        applyHammerStun(ev.duration || 1.0, ev.senderName || '친구');
+                    } else if (ev.type === 'hammer_swing' && ev.senderId !== state.myId) {
+                        const senderEnt = playerMeshes[ev.senderId];
+                        if (senderEnt) {
+                            senderEnt.hammerSwingTimer = state.hammerSwingDuration;
+                        }
                     }
                 });
             }, (err) => console.error("이벤트 동기화 오류:", err));
@@ -771,7 +851,7 @@
         }
 
         // ==========================================
-        // 7. 점프, 펀치 & 오브젝트 상호작용 로직
+        // 7. 점프, 펀치, 아이템 드랍/사용 & 상호작용
         // ==========================================
         let nearestObject = null;
         let bannerTimeout = null;
@@ -791,29 +871,158 @@
             return { fx: 0, fz: 1 };
         }
 
-        function applyPunchKnockback(pushX, pushZ, attackerName) {
+        function applyPunchKnockback(pushX, pushZ, attackerName, liftVy = JUMP_FORCE * 0.65) {
             state.knockVx = pushX;
             state.knockVz = pushZ;
-            if (state.jumpY === 0) {
-                state.vy = JUMP_FORCE * 0.48;
-                state.jumpY = 0.08;
+            state.vy = Math.max(state.vy, liftVy);
+            if (state.jumpY <= 0) {
+                state.jumpY = 0.12;
             }
             playSound('hit');
-            showToast(`🥊 ${attackerName}의 펀치!`);
+            showToast(`🥊 ${attackerName}의 펀치에 날아갔습니다!`);
             syncMyState(true);
+        }
+
+        function applyHammerStun(duration = 1.0, attackerName = '친구') {
+            state.stunTimer = Math.max(state.stunTimer, duration);
+            state.knockVx = 0;
+            state.knockVz = 0;
+            playSound('hit');
+            showToast(`💫 ${attackerName}의 뿅망치에 맞아 ${duration}초간 스턴!`);
+            syncMyState(true);
+        }
+
+        function getFacingYaw(dir) {
+            if (dir === 'up') return Math.PI;
+            if (dir === 'left') return Math.PI / 2;
+            if (dir === 'right') return -Math.PI / 2;
+            return 0;
+        }
+
+        // 뿅망치 휘두르기 모션 상태 계산 (F키 사용 시 정면 전방으로 시원하게 스윙)
+        function getHammerSwingState(swingProgress) {
+            if (swingProgress <= 0) {
+                return { active: false, pitch: -0.35, reach: 0.95, dropY: 0.12 };
+            }
+            const elapsed = 1 - swingProgress;
+            if (elapsed < 0.32) {
+                const t = elapsed / 0.32;
+                const ease = t * t * (3 - 2 * t);
+                return {
+                    active: true,
+                    pitch: -0.35 - 0.65 * ease,
+                    reach: 0.95 - 0.25 * ease,
+                    dropY: 0.12 + 0.18 * ease
+                };
+            }
+            const t = (elapsed - 0.32) / 0.68;
+            const slam = 1 - Math.pow(1 - Math.min(1, t), 2.5);
+            return {
+                active: true,
+                pitch: -1.0 + 2.35 * slam,
+                reach: 0.7 + 1.55 * slam,
+                dropY: 0.3 - 0.72 * slam
+            };
+        }
+
+        async function executeHammerSwing() {
+            if (!state.joined || state.hammerActiveTimer <= 0) return;
+            state.hammerSwingTimer = state.hammerSwingDuration;
+            playSound('punch');
+
+            if (!isOfflineDemo && db && currentUser) {
+                try {
+                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                    await addDoc(eventsCol, {
+                        type: 'hammer_swing',
+                        senderId: state.myId,
+                        createdAt: Date.now()
+                    });
+                } catch (e) {}
+            }
+
+            // 일반 펀치 사거리(3.5)보다 긴 망치 사거리(6.2)
+            const { fx, fz } = getFacingVector2D();
+            const hammerRange = 6.2;
+            const hitCenterX = state.x + fx * 3.1;
+            const hitCenterZ = state.zPos + fz * 3.1;
+            const hitRadius = 3.4;
+            const groundY = getTerrainHeight(state.x, state.zPos);
+            spawnImpactRing(hitCenterX, groundY + state.jumpY, hitCenterZ, 0xfacc15, 3.8);
+
+            const scDx = SCARECROW.x - state.x;
+            const scDz = SCARECROW.z - state.zPos;
+            const scDist = Math.hypot(scDx, scDz);
+            if (scDist <= hammerRange && scDist > 0.001) {
+                const scDot = (scDx / scDist) * fx + (scDz / scDist) * fz;
+                if (scDot > 0.1) {
+                    hitScarecrow(scDx / scDist, scDz / scDist);
+                }
+            }
+
+            for (const [pid, p] of Object.entries(state.players)) {
+                const px = p.renderX ?? p.x ?? 0;
+                const pz = p.renderZ ?? p.zPos ?? 0;
+                const dx = px - state.x;
+                const dz = pz - state.zPos;
+                const dist = Math.hypot(dx, dz);
+                if (dist <= hammerRange && dist > 0.001) {
+                    const dot = (dx / dist) * fx + (dz / dist) * fz;
+                    if (dot > 0.1 || Math.hypot(px - hitCenterX, pz - hitCenterZ) <= hitRadius) {
+                        p.stunTimer = Math.max(p.stunTimer || 0, 1.0);
+                        if (!isOfflineDemo && db && currentUser) {
+                            try {
+                                const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                                await addDoc(eventsCol, {
+                                    type: 'hammer_stun',
+                                    senderId: state.myId,
+                                    senderName: state.myNickname,
+                                    targetId: pid,
+                                    duration: 1.0,
+                                    createdAt: Date.now()
+                                });
+                            } catch (e) {}
+                        }
+                    }
+                }
+            }
+        }
+
+        function hitScarecrow(dirX, dirZ) {
+            SCARECROW.hits += 1;
+            SCARECROW.hitAnimTimer = SCARECROW.hitAnimDuration;
+            SCARECROW.hitDirX = dirX;
+            SCARECROW.hitDirZ = dirZ;
+            refreshScarecrowLabel();
+            playSound('hit');
+            showToast(`🥊 허수아비 적중! (누적 ${SCARECROW.hits}회)`);
         }
 
         async function triggerPunch() {
             if (!state.joined) return;
+            if (state.hammerActiveTimer > 0) {
+                await executeHammerSwing();
+                return;
+            }
             state.punchTimer = state.punchDuration;
             playSound('punch');
 
             const { fx, fz } = getFacingVector2D();
-            const punchRange = 3.4;
-            const knockSpeed = 9.5;
+            const punchRange = 3.5;
+            const knockSpeed = 12.5;
+
+            const scDx = SCARECROW.x - state.x;
+            const scDz = SCARECROW.z - state.zPos;
+            const scDist = Math.hypot(scDx, scDz);
+            if (scDist <= punchRange && scDist > 0.001) {
+                const scDot = (scDx / scDist) * fx + (scDz / scDist) * fz;
+                if (scDot > 0.15) {
+                    hitScarecrow(scDx / scDist, scDz / scDist);
+                }
+            }
+
             let bestTarget = null;
             let bestDist = Infinity;
-
             for (const [pid, p] of Object.entries(state.players)) {
                 const px = p.renderX ?? p.x ?? 0;
                 const pz = p.renderZ ?? p.zPos ?? 0;
@@ -832,16 +1041,14 @@
             if (bestTarget) {
                 const pushX = (bestTarget.dx / bestTarget.dist) * knockSpeed;
                 const pushZ = (bestTarget.dz / bestTarget.dist) * knockSpeed;
-
                 if (isOfflineDemo || !db || !currentUser) {
-                    bestTarget.player.targetX = (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.22;
-                    bestTarget.player.targetZ = (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.22;
-                    bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.3);
+                    bestTarget.player.targetX = (bestTarget.player.targetX ?? bestTarget.player.renderX) + pushX * 0.28;
+                    bestTarget.player.targetZ = (bestTarget.player.targetZ ?? bestTarget.player.renderZ) + pushZ * 0.28;
+                    bestTarget.player.targetJumpY = Math.max(bestTarget.player.targetJumpY || 0, 1.55);
                     playSound('hit');
                     showToast(`🥊 ${bestTarget.player.nickname || '대상'}에게 펀치!`);
                     return;
                 }
-
                 try {
                     const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
                     await addDoc(eventsCol, {
@@ -851,6 +1058,7 @@
                         targetId: bestTarget.id,
                         pushX: Number(pushX.toFixed(2)),
                         pushZ: Number(pushZ.toFixed(2)),
+                        liftVy: Number((JUMP_FORCE * 0.65).toFixed(2)),
                         createdAt: Date.now()
                     });
                     playSound('hit');
@@ -859,6 +1067,554 @@
                     console.error("펀치 이벤트 전송 실패:", err);
                 }
             }
+        }
+
+        function createDroppedItemLabel(icon, name) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 72;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
+            g.font = 'bold 20px "DungGeunMo", monospace';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            const text = `${icon} ${name}`;
+            g.fillStyle = '#0d0a14';
+            g.fillText(text, 130, 38);
+            g.fillStyle = '#fde047';
+            g.fillText(text, 128, 36);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        function buildItemMeshGroup(typeId, colorHex) {
+            const g = new THREE.Group();
+            if (typeId === 'wand') {
+                const stick = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.14, 1.05, 0.14),
+                    new THREE.MeshLambertMaterial({ color: 0xfde047 })
+                );
+                stick.position.y = 0.52;
+                g.add(stick);
+                const orb = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.36, 0.36, 0.36),
+                    new THREE.MeshBasicMaterial({ color: colorHex })
+                );
+                orb.position.y = 1.12;
+                g.add(orb);
+            } else if (typeId === 'hammery') {
+                const handle = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.14, 0.85, 0.14),
+                    new THREE.MeshLambertMaterial({ color: 0x92400e })
+                );
+                handle.position.y = 0.42;
+                g.add(handle);
+                const head = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.62, 0.34, 0.34),
+                    new THREE.MeshLambertMaterial({ color: colorHex })
+                );
+                head.position.y = 0.88;
+                g.add(head);
+            } else {
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.56, 0.56, 0.56),
+                    new THREE.MeshLambertMaterial({ color: colorHex })
+                );
+                body.position.y = 0.32;
+                g.add(body);
+                const fuse = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.1, 0.24, 0.1),
+                    new THREE.MeshBasicMaterial({ color: 0xf97316 })
+                );
+                fuse.position.set(0.14, 0.68, 0);
+                g.add(fuse);
+            }
+            return g;
+        }
+
+        // 포물선 날아가는 아이템 생성 (드랍기 -> 랜덤 목표 좌표)
+        function spawnDroppedItem(itemType, targetX, targetZ, dropId, senderName, originX, originZ) {
+            const meta = DROP_ITEM_TYPES.find(t => t.id === itemType) || DROP_ITEM_TYPES[0];
+            const startX = (typeof originX === 'number') ? originX : ITEM_DROPPER_POS.x;
+            const startZ = (typeof originZ === 'number') ? originZ : ITEM_DROPPER_POS.z;
+            const startGroundY = getTerrainHeight(startX, startZ) + 1.5;
+
+            const meshGroup = buildItemMeshGroup(meta.id, meta.color);
+            meshGroup.position.set(startX, startGroundY, startZ);
+
+            const labelMat = new THREE.SpriteMaterial({
+                map: createDroppedItemLabel(meta.icon, meta.name),
+                transparent: true
+            });
+            const labelSprite = new THREE.Sprite(labelMat);
+            labelSprite.position.set(0, 1.65, 0);
+            labelSprite.scale.set(2.5, 0.7, 1);
+            meshGroup.add(labelSprite);
+
+            scene.add(meshGroup);
+            playSound('drop');
+
+            const flightDuration = 1.45;
+            const arcHeight = 5.4 + Math.min(4.2, Math.hypot(targetX - startX, targetZ - startZ) * 0.15);
+
+            const itemObj = {
+                id: dropId || ('drop_' + Math.random().toString(36).slice(2, 9)),
+                type: meta.id,
+                name: meta.name,
+                icon: meta.icon,
+                color: meta.color,
+                startX,
+                startZ,
+                x: targetX,
+                z: targetZ,
+                y: startGroundY,
+                vy: 0,
+                flightTime: 0,
+                flightDuration,
+                arcHeight,
+                isFlying: true,
+                bounceTimer: 0,
+                meshGroup,
+                labelSprite
+            };
+            droppedItems.push(itemObj);
+
+            const msg = `🎁 ${senderName || '누군가'}가 [${meta.icon} ${meta.name}]을(를) 날려보냈습니다! (${Math.round(targetX)}, ${Math.round(targetZ)})`;
+            showEventBanner(meta.icon, msg);
+            appendChatLog('알림', msg, '#fde047');
+        }
+
+        function removeDroppedItemById(dropId) {
+            const idx = droppedItems.findIndex(d => d.id === dropId);
+            if (idx === -1) return;
+            const [item] = droppedItems.splice(idx, 1);
+            scene.remove(item.meshGroup);
+            if (item.labelSprite && item.labelSprite.material && item.labelSprite.material.map) {
+                item.labelSprite.material.map.dispose();
+            }
+        }
+
+        async function pickupDroppedItem(item) {
+            if (state.heldItem) {
+                showToast(`이미 [${DROP_ITEM_TYPES.find(t => t.id === state.heldItem)?.name || '아이템'}]을 보유 중입니다! (Q로 먼저 사용)`);
+                return;
+            }
+            const pickedType = item.type;
+            const pickedName = item.name;
+            const pickedIcon = item.icon;
+            const dropId = item.id;
+
+            removeDroppedItemById(dropId);
+            state.heldItem = pickedType;
+            updateHeldItemUI();
+            playSound('interact');
+            showToast(`${pickedIcon} [${pickedName}]을(를) 주웠습니다! Z 또는 버튼으로 사용하세요.`);
+
+            if (!isOfflineDemo && db && currentUser) {
+                try {
+                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                    await addDoc(eventsCol, {
+                        type: 'item_pickup',
+                        dropId,
+                        senderId: state.myId,
+                        createdAt: Date.now()
+                    });
+                } catch (e) {}
+            }
+        }
+
+        function spawnImpactRing(x, y, z, colorHex, maxRadius = 4.2) {
+            const geo = new THREE.RingGeometry(0.35, 0.72, 24);
+            geo.rotateX(-Math.PI / 2);
+            const mat = new THREE.MeshBasicMaterial({
+                color: colorHex,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.9
+            });
+            const ring = new THREE.Mesh(geo, mat);
+            ring.position.set(x, y + 0.12, z);
+            scene.add(ring);
+            activeEffects.push({
+                mesh: ring,
+                life: 0,
+                maxLife: 0.45,
+                updateFn(t) {
+                    const s = 1 + t * maxRadius;
+                    ring.scale.set(s, s, 1);
+                    mat.opacity = Math.max(0, 0.9 * (1 - t));
+                }
+            });
+        }
+
+        function createBombCountdownLabel(secLeft) {
+            const c = document.createElement('canvas');
+            c.width = 160;
+            c.height = 64;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
+            g.font = 'bold 28px "DungGeunMo", monospace';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            const txt = `💣 ${secLeft}`;
+            g.fillStyle = '#0d0a14';
+            g.fillText(txt, 82, 34);
+            g.fillStyle = secLeft <= 1 ? '#f87171' : '#fde047';
+            g.fillText(txt, 80, 32);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        function spawnPlantedBomb(x, z, ownerId, ownerName, isOwner) {
+            const groundY = getTerrainHeight(x, z);
+            const group = new THREE.Group();
+            group.position.set(x, groundY, z);
+
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), bodyMat);
+            body.position.y = 3.25;
+            body.castShadow = true;
+            group.add(body);
+
+            const fuse = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.3, 0.14),
+                new THREE.MeshBasicMaterial({ color: 0xf97316 })
+            );
+            fuse.position.set(0.18, 3.72, 0);
+            group.add(fuse);
+
+            const warnGeo = new THREE.RingGeometry(0.35, 6.2, 32);
+            warnGeo.rotateX(-Math.PI / 2);
+            const warnMat = new THREE.MeshBasicMaterial({
+                color: 0xef4444,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.24
+            });
+            const warnRing = new THREE.Mesh(warnGeo, warnMat);
+            warnRing.position.y = 0.08;
+            group.add(warnRing);
+
+            const labelMat = new THREE.SpriteMaterial({
+                map: createBombCountdownLabel(3),
+                transparent: true
+            });
+            const labelSprite = new THREE.Sprite(labelMat);
+            labelSprite.position.set(0, 4.35, 0);
+            labelSprite.scale.set(2.1, 0.84, 1);
+            group.add(labelSprite);
+
+            scene.add(group);
+            plantedBombs.push({
+                x,
+                z,
+                groundY,
+                ownerId,
+                ownerName,
+                isOwner,
+                timer: 3.0,
+                lastShownSec: 3,
+                group,
+                body,
+                bodyMat,
+                fuse,
+                warnRing,
+                warnGeo,
+                warnMat,
+                labelSprite
+            });
+        }
+
+        async function detonatePlantedBomb(bomb) {
+            const radius = 6.2;
+            const knockSpeed = 22.0;
+
+            spawnImpactRing(bomb.x, bomb.groundY, bomb.z, 0xf97316, 6.8);
+            spawnImpactRing(bomb.x, bomb.groundY, bomb.z, 0xfde047, 4.4);
+            playSound('meteor');
+            triggerCameraShake(0.7, 0.42);
+
+            // 본인이 사용한 폭탄은 본인에게 넉백을 주지 않음
+            if (!bomb.isOwner && bomb.ownerId !== state.myId) {
+                const myDx = state.x - bomb.x;
+                const myDz = state.zPos - bomb.z;
+                const myDist = Math.hypot(myDx, myDz);
+                if (myDist <= radius) {
+                    const dirX = myDist > 0.001 ? myDx / myDist : (Math.random() - 0.5);
+                    const dirZ = myDist > 0.001 ? myDz / myDist : 1;
+                    const dLen = Math.max(0.001, Math.hypot(dirX, dirZ));
+                    applyPunchKnockback(
+                        (dirX / dLen) * knockSpeed,
+                        (dirZ / dLen) * knockSpeed,
+                        `${bomb.ownerName || '누군가'}의 폭탄`,
+                        JUMP_FORCE * 0.95
+                    );
+                }
+            }
+
+            if (bomb.isOwner) {
+                const scDist = Math.hypot(SCARECROW.x - bomb.x, SCARECROW.z - bomb.z);
+                if (scDist <= radius) {
+                    const dx = SCARECROW.x - bomb.x;
+                    const dz = SCARECROW.z - bomb.z;
+                    const len = Math.max(0.001, Math.hypot(dx, dz));
+                    hitScarecrow(dx / len, dz / len);
+                }
+
+                for (const [pid, p] of Object.entries(state.players)) {
+                    if (pid === state.myId) continue;
+                    const px = p.renderX ?? p.x ?? 0;
+                    const pz = p.renderZ ?? p.zPos ?? 0;
+                    const dx = px - bomb.x;
+                    const dz = pz - bomb.z;
+                    const dist = Math.hypot(dx, dz);
+                    if (dist <= radius && dist > 0.001) {
+                        const pushX = (dx / dist) * knockSpeed;
+                        const pushZ = (dz / dist) * knockSpeed;
+                        if (isOfflineDemo || !db || !currentUser) {
+                            p.targetX = (p.targetX ?? p.renderX) + pushX * 0.28;
+                            p.targetZ = (p.targetZ ?? p.renderZ) + pushZ * 0.28;
+                            p.targetJumpY = Math.max(p.targetJumpY || 0, 1.55);
+                            continue;
+                        }
+                        try {
+                            const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                            await addDoc(eventsCol, {
+                                type: 'punch_hit',
+                                senderId: state.myId,
+                                senderName: `${state.myNickname}의 폭탄`,
+                                targetId: pid,
+                                pushX: Number(pushX.toFixed(2)),
+                                pushZ: Number(pushZ.toFixed(2)),
+                                liftVy: Number((JUMP_FORCE * 0.95).toFixed(2)),
+                                createdAt: Date.now()
+                            });
+                        } catch (e) {}
+                    }
+                }
+            }
+        }
+
+        // 거대한 도트 메테오 낙하 & 웅장한 폭발 이펙트 생성
+        function spawnGiantMeteor(targetX, targetZ) {
+            const landY = getTerrainHeight(targetX, targetZ);
+            const startX = targetX + 9.5;
+            const startZ = targetZ - 9.5;
+            const startY = landY + 28;
+
+            const meteorGroup = new THREE.Group();
+            meteorGroup.position.set(startX, startY, startZ);
+
+            // 거대한 암석 코어
+            const rock = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(3.35, 0),
+                new THREE.MeshLambertMaterial({ color: 0x3f2314, flatShading: true })
+            );
+            rock.castShadow = true;
+            meteorGroup.add(rock);
+
+            // 타오르는 용암 균열 글로우
+            const lavaCore = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(3.48, 0),
+                new THREE.MeshBasicMaterial({ color: 0xff5500, wireframe: true })
+            );
+            meteorGroup.add(lavaCore);
+
+            // 거대한 불꽃 꼬리
+            const tail = new THREE.Mesh(
+                new THREE.ConeGeometry(3.65, 10.5, 8),
+                new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.72 })
+            );
+            tail.position.set(3.2, 5.2, -3.2);
+            tail.rotation.set(Math.PI * 0.22, 0, Math.PI * 0.22);
+            meteorGroup.add(tail);
+
+            // 착지 예정 위치 예고 링
+            const warnGeo = new THREE.RingGeometry(0.4, 1.1, 28);
+            warnGeo.rotateX(-Math.PI / 2);
+            const warnMat = new THREE.MeshBasicMaterial({
+                color: 0xff6b00,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+            const warnRing = new THREE.Mesh(warnGeo, warnMat);
+            warnRing.position.set(targetX, landY + 0.15, targetZ);
+            scene.add(warnRing);
+
+            scene.add(meteorGroup);
+            playSound('drop');
+
+            const fallDuration = 1.18;
+            const totalDuration = 1.95;
+            let impacted = false;
+            activeEffects.push({
+                mesh: meteorGroup,
+                life: 0,
+                maxLife: totalDuration,
+                updateFn(t) {
+                    const elapsed = t * totalDuration;
+                    const fallT = Math.min(1, elapsed / fallDuration);
+                    const easeFall = fallT * fallT;
+                    const curX = startX + (targetX - startX) * easeFall;
+                    const curZ = startZ + (targetZ - startZ) * easeFall;
+                    const curY = startY + (landY + 1.8 - startY) * easeFall;
+
+                    if (elapsed <= fallDuration) {
+                        meteorGroup.position.set(curX, curY, curZ);
+                        rock.rotation.x += 0.1;
+                        rock.rotation.y += 0.14;
+                        const wScale = 1 + fallT * 7.4;
+                        warnRing.scale.set(wScale, wScale, 1);
+                    } else {
+                        if (!impacted) {
+                            impacted = true;
+                            meteorGroup.position.set(targetX, landY + 1.1, targetZ);
+                            tail.visible = false;
+                            playSound('meteor');
+                            triggerCameraShake(0.95, 0.56);
+                            spawnImpactRing(targetX, landY, targetZ, 0xff5500, 10.5);
+                            spawnImpactRing(targetX, landY, targetZ, 0xfde047, 7.0);
+                        }
+                        const boomT = (elapsed - fallDuration) / (totalDuration - fallDuration);
+                        const expand = 1 + Math.sin(Math.min(1, boomT) * Math.PI) * 1.15;
+                        meteorGroup.scale.setScalar(expand * Math.max(0.05, 1 - boomT * 0.9));
+                        warnMat.opacity = Math.max(0, 0.85 * (1 - boomT));
+                    }
+
+                    if (t >= 1) {
+                        scene.remove(warnRing);
+                        warnGeo.dispose();
+                        warnMat.dispose();
+                    }
+                }
+            });
+        }
+
+        async function useHeldItem() {
+            if (!state.joined || !state.heldItem) return;
+            const itemType = state.heldItem;
+            const meta = DROP_ITEM_TYPES.find(t => t.id === itemType) || DROP_ITEM_TYPES[0];
+            state.heldItem = null;
+            updateHeldItemUI();
+
+            const { fx, fz } = getFacingVector2D();
+            const originX = state.x;
+            const originZ = state.zPos;
+            const groundY = getTerrainHeight(originX, originZ);
+
+            let radius = 4.5;
+            let knockSpeed = 14.0;
+            let liftVy = JUMP_FORCE * 0.72;
+            let actionMsg = '';
+
+            if (itemType === 'wand') {
+                const meteorX = Math.max(-WORLD_BOUND + 3, Math.min(WORLD_BOUND - 3, originX + fx * 3.5));
+                const meteorZ = Math.max(-WORLD_BOUND + 3, Math.min(WORLD_BOUND - 3, originZ + fz * 3.5));
+                radius = 8.5;
+                knockSpeed = 24.0;
+                liftVy = JUMP_FORCE * 1.15;
+                spawnGiantMeteor(meteorX, meteorZ);
+                actionMsg = `☄️ ${state.myNickname}님이 지팡이를 들어 거대한 메테오를 떨어뜨렸습니다!`;
+            } else if (itemType === 'hammery') {
+                state.hammerActiveTimer = state.hammerActiveDuration;
+                actionMsg = `🔨 ${state.myNickname}님이 뿅망치를 장착했습니다! (5초간 F키로 길게 휘두르기 & 1초 스턴)`;
+            } else {
+                spawnPlantedBomb(originX, originZ, state.myId, state.myNickname, true);
+                actionMsg = `💣 ${state.myNickname}님이 폭탄을 점화했습니다! 3초 뒤 주변을 날려버립니다!`;
+            }
+
+            playSound('hit');
+            showEventBanner(meta.icon, actionMsg);
+            appendChatLog('알림', actionMsg, '#fde047');
+
+            if (itemType === 'wand') {
+                const scDist = Math.hypot(SCARECROW.x - originX, SCARECROW.z - originZ);
+                if (scDist <= radius) {
+                    const dx = SCARECROW.x - originX;
+                    const dz = SCARECROW.z - originZ;
+                    const len = Math.max(0.001, Math.hypot(dx, dz));
+                    hitScarecrow(dx / len, dz / len);
+                }
+
+                for (const [pid, p] of Object.entries(state.players)) {
+                    if (pid === state.myId) continue;
+                    const px = p.renderX ?? p.x ?? 0;
+                    const pz = p.renderZ ?? p.zPos ?? 0;
+                    const dx = px - originX;
+                    const dz = pz - originZ;
+                    const dist = Math.hypot(dx, dz);
+                    if (dist <= radius && dist > 0.001) {
+                        const pushX = (dx / dist) * knockSpeed;
+                        const pushZ = (dz / dist) * knockSpeed;
+                        if (isOfflineDemo || !db || !currentUser) {
+                            p.targetX = (p.targetX ?? p.renderX) + pushX * 0.28;
+                            p.targetZ = (p.targetZ ?? p.renderZ) + pushZ * 0.28;
+                            p.targetJumpY = Math.max(p.targetJumpY || 0, 1.55);
+                            continue;
+                        }
+                        try {
+                            const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                            await addDoc(eventsCol, {
+                                type: 'punch_hit',
+                                senderId: state.myId,
+                                senderName: state.myNickname,
+                                targetId: pid,
+                                pushX: Number(pushX.toFixed(2)),
+                                pushZ: Number(pushZ.toFixed(2)),
+                                liftVy: Number((JUMP_FORCE * 0.65).toFixed(2)),
+                                createdAt: Date.now()
+                            });
+                        } catch (e) {}
+                    }
+                }
+            }
+
+            if (!isOfflineDemo && db && currentUser) {
+                try {
+                    const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                    await addDoc(eventsCol, {
+                        type: 'item_use',
+                        itemType,
+                        senderId: state.myId,
+                        senderName: state.myNickname,
+                        x: Number(originX.toFixed(2)),
+                        z: Number(originZ.toFixed(2)),
+                        fx: Number(fx.toFixed(2)),
+                        fz: Number(fz.toFixed(2)),
+                        createdAt: Date.now()
+                    });
+                } catch (e) {}
+            }
+        }
+
+        function handleSharedItemUse(ev) {
+            if (ev.senderId === state.myId) return;
+            const meta = DROP_ITEM_TYPES.find(t => t.id === ev.itemType) || DROP_ITEM_TYPES[0];
+            if (ev.itemType === 'wand') {
+                const mx = Math.max(-WORLD_BOUND + 3, Math.min(WORLD_BOUND - 3, (ev.x || 0) + (ev.fx || 0) * 3.5));
+                const mz = Math.max(-WORLD_BOUND + 3, Math.min(WORLD_BOUND - 3, (ev.z || 0) + (ev.fz || 0) * 3.5));
+                spawnGiantMeteor(mx, mz);
+            } else if (ev.itemType === 'hammery') {
+                const senderEnt = playerMeshes[ev.senderId];
+                if (senderEnt) {
+                    senderEnt.hammerActiveTimer = state.hammerActiveDuration;
+                }
+            } else {
+                spawnPlantedBomb(ev.x || 0, ev.z || 0, ev.senderId, ev.senderName, false);
+            }
+            const msg = ev.itemType === 'bomb'
+                ? `💣 ${ev.senderName || '친구'}님이 폭탄을 점화했습니다! 3초 뒤 주변을 날려버립니다!`
+                : `${meta.icon} ${ev.senderName || '친구'}님이 [${meta.name}]을(를) 사용했습니다!`;
+            showEventBanner(meta.icon, msg);
+            appendChatLog('알림', msg, '#fde047');
+            playSound('hit');
         }
 
         async function triggerInteraction() {
@@ -891,9 +1647,33 @@
             } else if (obj.id === 'dice_table') {
                 const roll = Math.floor(Math.random() * 100) + 1;
                 eventPayload.message = `🎲 ${state.myNickname}님의 주사위 결과: [ ${roll} ]`;
-            } else if (obj.id === 'balance_machine') {
-                const q = BALANCE_QUESTIONS[Math.floor(Math.random() * BALANCE_QUESTIONS.length)];
-                eventPayload.message = `🎰 밸런스 질문: "${q}"`;
+            } else if (obj.id === 'item_dropper') {
+                const picked = DROP_ITEM_TYPES[Math.floor(Math.random() * DROP_ITEM_TYPES.length)];
+                const dropAngle = Math.random() * Math.PI * 2;
+                const dropDist = 5 + Math.random() * 19;
+                const dropX = Math.max(-WORLD_BOUND + 2, Math.min(WORLD_BOUND - 2, Math.cos(dropAngle) * dropDist));
+                const dropZ = Math.max(-WORLD_BOUND + 2, Math.min(WORLD_BOUND - 2, Math.sin(dropAngle) * dropDist));
+                const dropId = 'drop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+
+                spawnDroppedItem(picked.id, dropX, dropZ, dropId, state.myNickname, ITEM_DROPPER_POS.x, ITEM_DROPPER_POS.z);
+                if (!isOfflineDemo && db && currentUser) {
+                    try {
+                        const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_events`);
+                        await addDoc(eventsCol, {
+                            type: 'item_drop',
+                            itemType: picked.id,
+                            x: Number(dropX.toFixed(2)),
+                            z: Number(dropZ.toFixed(2)),
+                            startX: ITEM_DROPPER_POS.x,
+                            startZ: ITEM_DROPPER_POS.z,
+                            dropId,
+                            senderId: state.myId,
+                            senderName: state.myNickname,
+                            createdAt: Date.now()
+                        });
+                    } catch (e) {}
+                }
+                return;
             } else if (obj.id === 'jukebox') {
                 state.jukeboxTrack = (state.jukeboxTrack + 1) % JUKEBOX_TRACKS.length;
                 eventPayload.trackIndex = state.jukeboxTrack;
@@ -1034,6 +1814,10 @@
                 e.preventDefault();
                 triggerPunch();
             }
+            if (k === 'z' && guestbookModal.classList.contains('hidden')) {
+                e.preventDefault();
+                useHeldItem();
+            }
             if (k === 'e' && guestbookModal.classList.contains('hidden')) {
                 e.preventDefault();
                 triggerInteraction();
@@ -1060,8 +1844,8 @@
         document.getElementById('btn-mobile-jump').addEventListener('click', () => triggerJump());
         document.getElementById('btn-mobile-punch').addEventListener('click', () => triggerPunch());
         document.getElementById('btn-mobile-interact').addEventListener('click', () => triggerInteraction());
+        document.getElementById('btn-use-item').addEventListener('click', () => useHeldItem());
 
-        // 마우스 드래그 시점 회전 (HD-2D 3D 공간 감상용)
         let isDraggingCam = false;
         let prevMouseX = 0;
         let prevMouseY = 0;
@@ -1361,6 +2145,117 @@
         }
         buildScenery();
 
+        // 훈련용 허수아비 3D 오브젝트 구축
+        let scarecrowBodyGroup = null;
+        let scarecrowLabelSprite = null;
+
+        function createScarecrowLabelTexture(hits) {
+            const c = document.createElement('canvas');
+            c.width = 320;
+            c.height = 84;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
+            g.font = 'bold 20px "DungGeunMo", monospace';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+
+            const line1 = '🥊 펀치 허수아비';
+            const line2 = `타격 ${hits}회`;
+
+            g.fillStyle = '#0d0a14';
+            g.fillText(line1, 162, 28);
+            g.fillStyle = '#fde047';
+            g.fillText(line1, 160, 26);
+
+            g.fillStyle = '#0d0a14';
+            g.fillText(line2, 162, 58);
+            g.fillStyle = '#ffffff';
+            g.fillText(line2, 160, 56);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        function refreshScarecrowLabel() {
+            if (!scarecrowLabelSprite) return;
+            if (scarecrowLabelSprite.material.map) {
+                scarecrowLabelSprite.material.map.dispose();
+            }
+            scarecrowLabelSprite.material.map = createScarecrowLabelTexture(SCARECROW.hits);
+        }
+
+        function buildScarecrow() {
+            const root = new THREE.Group();
+            const gy = getTerrainHeight(SCARECROW.x, SCARECROW.z);
+            root.position.set(SCARECROW.x, gy, SCARECROW.z);
+
+            const pole = new THREE.Mesh(
+                new THREE.BoxGeometry(0.24, 1.9, 0.24),
+                new THREE.MeshLambertMaterial({ color: 0x5c3a21 })
+            );
+            pole.position.y = 0.95;
+            pole.castShadow = true;
+            root.add(pole);
+
+            scarecrowBodyGroup = new THREE.Group();
+            scarecrowBodyGroup.position.y = 1.15;
+
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(0.82, 0.9, 0.52),
+                new THREE.MeshLambertMaterial({ color: 0xd97706 })
+            );
+            torso.position.y = 0.25;
+            torso.castShadow = true;
+            scarecrowBodyGroup.add(torso);
+
+            const arms = new THREE.Mesh(
+                new THREE.BoxGeometry(1.75, 0.28, 0.28),
+                new THREE.MeshLambertMaterial({ color: 0xeab308 })
+            );
+            arms.position.y = 0.42;
+            arms.castShadow = true;
+            scarecrowBodyGroup.add(arms);
+
+            const head = new THREE.Mesh(
+                new THREE.BoxGeometry(0.66, 0.66, 0.66),
+                new THREE.MeshLambertMaterial({ color: 0xfde68a })
+            );
+            head.position.y = 1.05;
+            head.castShadow = true;
+            scarecrowBodyGroup.add(head);
+
+            const hatBrim = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 0.12, 1.1),
+                new THREE.MeshLambertMaterial({ color: 0x92400e })
+            );
+            hatBrim.position.y = 1.42;
+            scarecrowBodyGroup.add(hatBrim);
+
+            const hatTop = new THREE.Mesh(
+                new THREE.BoxGeometry(0.62, 0.34, 0.62),
+                new THREE.MeshLambertMaterial({ color: 0xb45309 })
+            );
+            hatTop.position.y = 1.62;
+            scarecrowBodyGroup.add(hatTop);
+
+            root.add(scarecrowBodyGroup);
+
+            const labelMat = new THREE.SpriteMaterial({
+                map: createScarecrowLabelTexture(0),
+                transparent: true
+            });
+            scarecrowLabelSprite = new THREE.Sprite(labelMat);
+            scarecrowLabelSprite.position.set(0, 3.25, 0);
+            scarecrowLabelSprite.scale.set(3.4, 0.9, 1);
+            root.add(scarecrowLabelSprite);
+
+            scene.add(root);
+        }
+        buildScarecrow();
+
+        // 3D 상호작용 오브젝트 & 빌보드 안내 라벨 구축
         let campfireFlameMesh = null;
         let campfirePointLight = null;
         const objectLabelSprites = {};
@@ -1446,16 +2341,22 @@
                     dice.position.set(-0.25, 0.92, 0);
                     group.add(dice);
 
-                } else if (obj.id === 'balance_machine') {
-                    const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 1.1), new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
-                    body.position.y = 0.5;
+                } else if (obj.id === 'item_dropper') {
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.05, 1.25), new THREE.MeshLambertMaterial({ color: 0x7c3aed }));
+                    body.position.y = 0.52;
                     group.add(body);
-                    const globe = new THREE.Mesh(
-                        new THREE.BoxGeometry(1.0, 0.95, 1.0),
-                        new THREE.MeshLambertMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.75 })
+                    const lid = new THREE.Mesh(
+                        new THREE.BoxGeometry(1.35, 0.28, 1.35),
+                        new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
                     );
-                    globe.position.y = 1.48;
-                    group.add(globe);
+                    lid.position.y = 1.15;
+                    group.add(lid);
+                    const core = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.45, 0.45, 0.45),
+                        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+                    );
+                    core.position.y = 1.55;
+                    group.add(core);
 
                 } else if (obj.id === 'jukebox') {
                     const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.65, 0.85), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
@@ -1501,97 +2402,161 @@
         buildInteractiveObjects();
 
         // ==========================================
-        // 10. HD-2D 2D 도트 캐릭터 빌보드 스프라이트 생성 & 갱신
+        // 10. HD-2D 2D 도트 캐릭터 & 펀치 글러브 스프라이트
         // ==========================================
         const playerMeshes = {};
-
-        function createPunchGloveSprite() {
-            const c = document.createElement('canvas');
-            c.width = 128;
-            c.height = 128;
-            const g = c.getContext('2d');
-            g.imageSmoothingEnabled = false;
-
-            // 캔버스 상단(y=24~38): 손목 밴드 / 하단(y=38~88): 주먹 몸통 & 엄지 (rot=0에서 +Z/화면 아래 타격 방향)
-            pxRect(g, 44, 24, 40, 14, '#0d0a14'); // 손목 밴드 외곽
-            pxRect(g, 48, 27, 32, 8, '#fde047');  // 골드 손목 밴드
-            pxRect(g, 34, 38, 56, 48, '#0d0a14'); // 글러브 몸통 외곽선
-            pxRect(g, 38, 42, 48, 40, '#ef4444'); // 글러브 몸통
-            pxRect(g, 42, 62, 32, 14, '#fca5a5'); // 타격면 하이라이트
-            pxRect(g, 78, 48, 14, 20, '#0d0a14'); // 엄지 외곽
-            pxRect(g, 80, 50, 10, 16, '#dc2626'); // 엄지
-
-            const tex = new THREE.CanvasTexture(c);
-            tex.magFilter = THREE.NearestFilter;
-            tex.minFilter = THREE.NearestFilter;
-
-            const mat = new THREE.SpriteMaterial({
-                map: tex,
-                transparent: true,
-                depthTest: false
-            });
-            const sprite = new THREE.Sprite(mat);
-            sprite.scale.set(0.95, 0.95, 1);
-            sprite.visible = false;
-            return { sprite, tex };
-        }
-
-        function updatePunchGloveVisual(gloveObj, dir, punchTimer, punchDuration, jumpY) {
-            if (!gloveObj) return;
-            if (!punchTimer || punchTimer <= 0) {
-                gloveObj.sprite.visible = false;
-                return;
-            }
-
-            // 0 -> 1 -> 0 으로 짧고 빠르게 뻗었다가 돌아오는 펀치 궤적
-            const progress = 1 - Math.max(0, Math.min(1, punchTimer / punchDuration));
-            const extension = Math.sin(progress * Math.PI);
-            const reach = 0.42 + extension * 0.68;
-
-            // 주먹 끝이 캔버스 하단(+Y)에 있으므로 각 방향에 맞춰 타격면이 바깥을 향하도록 회전
-            let ox = 0;
-            let oz = 0;
-            let rot = 0;
-            if (dir === 'up') {
-                oz = -reach;
-                rot = Math.PI;
-            } else if (dir === 'left') {
-                ox = -reach;
-                rot = -Math.PI / 2;
-            } else if (dir === 'right') {
-                ox = reach;
-                rot = Math.PI / 2;
-            } else {
-                oz = reach;
-                rot = 0;
-            }
-
-            gloveObj.sprite.visible = true;
-            gloveObj.sprite.position.set(ox, 0.72 + jumpY, oz);
-            gloveObj.sprite.material.rotation = rot;
-            const scale = 0.78 + extension * 0.24;
-            gloveObj.sprite.scale.set(scale, scale, 1);
-        }
 
         function pxRect(ctx, x, y, w, h, color) {
             ctx.fillStyle = color;
             ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
         }
 
-        function drawPixelCharacterToCanvas(ctx, w, h, opts) {
-            ctx.clearRect(0, 0, w, h);
-            ctx.imageSmoothingEnabled = false;
+        function createPunchGloveSprite() {
+            const c = document.createElement('canvas');
+            c.width = 96;
+            c.height = 96;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
 
-            const { avatar, scarfColor, dir, stepFrame, isAirborne, nickname, isMe, chatMsg } = opts;
+            pxRect(g, 28, 12, 40, 22, '#0d0a14');
+            pxRect(g, 32, 16, 32, 14, '#e2e8f0');
+            pxRect(g, 36, 18, 24, 10, '#94a3b8');
+
+            pxRect(g, 22, 32, 52, 46, '#0d0a14');
+            pxRect(g, 26, 36, 44, 38, '#ef4444');
+            pxRect(g, 30, 40, 20, 14, '#fca5a5');
+            pxRect(g, 28, 66, 40, 8, '#b91c1c');
+            pxRect(g, 30, 74, 36, 8, '#0d0a14');
+            pxRect(g, 34, 74, 28, 4, '#f87171');
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(0.95, 0.95, 1);
+            sprite.visible = false;
+            return sprite;
+        }
+
+        function createActionHammerMesh() {
+            const hammerGroup = new THREE.Group();
+
+            const handle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.95, 0.14),
+                new THREE.MeshLambertMaterial({ color: 0x92400e })
+            );
+            handle.position.set(0, 0.32, 0);
+            handle.rotation.x = Math.PI / 2;
+            handle.castShadow = true;
+            hammerGroup.add(handle);
+
+            const head = new THREE.Mesh(
+                new THREE.BoxGeometry(0.92, 0.48, 0.48),
+                new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+            );
+            head.position.set(0, 0.32, 0.72);
+            head.castShadow = true;
+            hammerGroup.add(head);
+
+            const stripeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.5), stripeMat);
+            stripeL.position.set(-0.28, 0.32, 0.72);
+            hammerGroup.add(stripeL);
+
+            const stripeR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.5), stripeMat);
+            stripeR.position.set(0.28, 0.32, 0.72);
+            hammerGroup.add(stripeR);
+
+            hammerGroup.visible = false;
+            return hammerGroup;
+        }
+
+        function createStunStarsGroup() {
+            const starsGroup = new THREE.Group();
+            const starMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+            const starGeo = new THREE.OctahedronGeometry(0.22, 0);
+
+            for (let i = 0; i < 3; i++) {
+                const angle = (i / 3) * Math.PI * 2;
+                const star = new THREE.Mesh(starGeo, starMat);
+                star.position.set(Math.cos(angle) * 0.78, 0, Math.sin(angle) * 0.78);
+                starsGroup.add(star);
+            }
+
+            starsGroup.visible = false;
+            return starsGroup;
+        }
+
+        function updatePunchGloveVisual(gloveSprite, dir, punchProgress) {
+            if (!gloveSprite) return;
+            if (punchProgress <= 0) {
+                gloveSprite.visible = false;
+                return;
+            }
+            const extend = Math.sin(punchProgress * Math.PI);
+            const reach = 0.55 + extend * 0.72;
+            const baseHeight = 0.86;
+
+            gloveSprite.visible = true;
+            gloveSprite.scale.setScalar(0.76 + extend * 0.16);
+
+            if (dir === 'up') {
+                gloveSprite.position.set(0, baseHeight, -reach);
+                gloveSprite.material.rotation = Math.PI;
+            } else if (dir === 'left') {
+                gloveSprite.position.set(-reach, baseHeight, 0);
+                gloveSprite.material.rotation = -Math.PI / 2;
+            } else if (dir === 'right') {
+                gloveSprite.position.set(reach, baseHeight, 0);
+                gloveSprite.material.rotation = Math.PI / 2;
+            } else {
+                gloveSprite.position.set(0, baseHeight, reach);
+                gloveSprite.material.rotation = 0;
+            }
+        }
+
+        function updateActionHammerVisual(hammerMesh, dir, jumpY, swingProgress, hasHammer) {
+            if (!hammerMesh) return;
+            if (!hasHammer) {
+                hammerMesh.visible = false;
+                return;
+            }
+            hammerMesh.visible = true;
+            const swingState = getHammerSwingState(swingProgress);
+            const yaw = dir === 'up' ? Math.PI : (dir === 'left' ? -Math.PI / 2 : (dir === 'right' ? Math.PI / 2 : 0));
+            hammerMesh.rotation.set(0, yaw, 0);
+
+            const sinY = Math.sin(yaw);
+            const cosY = Math.cos(yaw);
+            const localX = 0.35;
+            const localY = 0.78 + jumpY + swingState.dropY;
+            const localZ = swingState.reach;
+
+            hammerMesh.position.set(
+                localX * cosY + localZ * sinY,
+                localY,
+                -localX * sinY + localZ * cosY
+            );
+            hammerMesh.children.forEach((part) => {
+                part.rotation.x = (part.geometry?.parameters?.height > 0.8)
+                    ? (Math.PI / 2 + swingState.pitch * 0.45)
+                    : swingState.pitch;
+            });
+        }
+
+        function drawPixelCharacterToCanvas(ctx, w, h, opts) {
+            const { avatar, scarfColor, dir, stepFrame, isAirborne, isPunching, nickname, isMe, chatMsg } = opts;
+            ctx.clearRect(0, 0, w, h);
 
             if (chatMsg) {
                 ctx.save();
                 ctx.font = 'bold 20px "DungGeunMo", monospace';
-                const maxW = 280;
-                const chars = chatMsg.split('');
+                const maxW = 240;
+                const words = chatMsg.split('');
                 const lines = [];
                 let line = '';
-                for (const ch of chars) {
+                for (let ch of words) {
                     if (ctx.measureText(line + ch).width > maxW) {
                         lines.push(line);
                         line = ch;
@@ -1688,6 +2653,12 @@
             pxRect(ctx, -18, 8, 36, 6, scarfColor);
             pxRect(ctx, 4 + lookX, 10, 6, 8, scarfColor);
 
+            if (isPunching) {
+                const jabX = dir === 'left' ? -24 : (dir === 'right' ? 14 : (lookX - 6));
+                pxRect(ctx, jabX, 4, 12, 10, '#0d0a14');
+                pxRect(ctx, jabX + 2, 6, 8, 6, '#ef4444');
+            }
+
             const leftFootY = isAirborne ? 14 : (stepFrame === 0 ? 12 : 16);
             const rightFootY = isAirborne ? 14 : (stepFrame === 1 ? 12 : 16);
             pxRect(ctx, -14, leftFootY, 10, 6, '#0d0a14');
@@ -1726,6 +2697,15 @@
             sprite.position.y = 1.25;
             group.add(sprite);
 
+            const gloveSprite = createPunchGloveSprite();
+            group.add(gloveSprite);
+
+            const actionHammer = createActionHammerMesh();
+            group.add(actionHammer);
+
+            const stunStarsGroup = createStunStarsGroup();
+            group.add(stunStarsGroup);
+
             const shadowGeo = new THREE.CircleGeometry(0.62, 16);
             shadowGeo.rotateX(-Math.PI / 2);
             const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 });
@@ -1733,12 +2713,21 @@
             shadowMesh.position.y = 0.04;
             group.add(shadowMesh);
 
-            // 펀치 글러브 스프라이트 리소스
-            const punchGlove = createPunchGloveSprite();
-            group.add(punchGlove.sprite);
-
             scene.add(group);
-            playerMeshes[id] = { group, sprite, shadowMesh, punchGlove, canvas, ctx, tex, lastRenderSig: '' };
+            playerMeshes[id] = {
+                group,
+                sprite,
+                gloveSprite,
+                actionHammer,
+                stunStarsGroup,
+                hammerActiveTimer: 0,
+                hammerSwingTimer: 0,
+                shadowMesh,
+                canvas,
+                ctx,
+                tex,
+                lastRenderSig: ''
+            };
             return playerMeshes[id];
         }
 
@@ -1746,8 +2735,8 @@
             if (playerMeshes[id]) {
                 scene.remove(playerMeshes[id].group);
                 playerMeshes[id].tex.dispose();
-                if (playerMeshes[id].punchGlove && playerMeshes[id].punchGlove.tex) {
-                    playerMeshes[id].punchGlove.tex.dispose();
+                if (playerMeshes[id].gloveSprite && playerMeshes[id].gloveSprite.material && playerMeshes[id].gloveSprite.material.map) {
+                    playerMeshes[id].gloveSprite.material.map.dispose();
                 }
                 delete playerMeshes[id];
             }
@@ -1774,6 +2763,19 @@
             if (state.punchTimer > 0) {
                 state.punchTimer = Math.max(0, state.punchTimer - dt);
             }
+
+            if (state.hammerActiveTimer > 0) {
+                state.hammerActiveTimer = Math.max(0, state.hammerActiveTimer - dt);
+            }
+
+            if (state.hammerSwingTimer > 0) {
+                state.hammerSwingTimer = Math.max(0, state.hammerSwingTimer - dt);
+            }
+
+            if (state.stunTimer > 0) {
+                state.stunTimer = Math.max(0, state.stunTimer - dt);
+            }
+
             if (Math.abs(state.knockVx) > 0.01 || Math.abs(state.knockVz) > 0.01) {
                 state.x = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.x + state.knockVx * dt));
                 state.zPos = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, state.zPos + state.knockVz * dt));
@@ -1785,10 +2787,13 @@
 
             let inputX = 0;
             let inputZ = 0;
-            if (keys.w || keys.ArrowUp) inputZ -= 1;
-            if (keys.s || keys.ArrowDown) inputZ += 1;
-            if (keys.a || keys.ArrowLeft) inputX -= 1;
-            if (keys.d || keys.ArrowRight) inputX += 1;
+            const isStunned = state.stunTimer > 0;
+            if (!isStunned) {
+                if (keys.w || keys.ArrowUp) inputZ -= 1;
+                if (keys.s || keys.ArrowDown) inputZ += 1;
+                if (keys.a || keys.ArrowLeft) inputX -= 1;
+                if (keys.d || keys.ArrowRight) inputX += 1;
+            }
 
             if (inputX !== 0 || inputZ !== 0) {
                 const len = Math.hypot(inputX, inputZ);
@@ -1823,18 +2828,43 @@
                 myEntity.group.position.set(state.x, groundY, state.zPos);
                 myEntity.sprite.position.y = 1.25 + state.jumpY;
 
-                const punchRatio = state.punchTimer > 0 ? Math.sin((state.punchTimer / state.punchDuration) * Math.PI) : 0;
-                const punchScaleX = 1 + punchRatio * 0.22;
-                const punchScaleY = 1 - punchRatio * 0.08;
-                myEntity.sprite.scale.set(3.6 * punchScaleX, 3.0 * punchScaleY, 1);
-                updatePunchGloveVisual(myEntity.punchGlove, state.dir, state.punchTimer, state.punchDuration, state.jumpY);
+                const punchProgress = state.punchTimer > 0 ? (state.punchTimer / state.punchDuration) : 0;
+                updatePunchGloveVisual(myEntity.gloveSprite, state.dir, punchProgress);
+                if (myEntity.gloveSprite) {
+                    myEntity.gloveSprite.position.y += state.jumpY;
+                }
+
+                const hasHammer = state.hammerActiveTimer > 0;
+                const actionPunchProgress = (!hasHammer && state.punchTimer > 0) ? (state.punchTimer / state.punchDuration) : 0;
+                updatePunchGloveVisual(myEntity.gloveSprite, state.dir, actionPunchProgress);
+                if (myEntity.gloveSprite && myEntity.gloveSprite.visible) {
+                    myEntity.gloveSprite.position.y += state.jumpY;
+                }
+
+                const swingProgress = (hasHammer && state.hammerSwingTimer > 0)
+                    ? (state.hammerSwingTimer / state.hammerSwingDuration)
+                    : 0;
+                updateActionHammerVisual(myEntity.actionHammer, state.dir, state.jumpY, swingProgress, hasHammer);
+
+                if (myEntity.stunStarsGroup) {
+                    const stunnedNow = state.stunTimer > 0;
+                    myEntity.stunStarsGroup.visible = stunnedNow;
+                    if (stunnedNow) {
+                        myEntity.stunStarsGroup.position.set(0, 2.95 + state.jumpY, 0);
+                        myEntity.stunStarsGroup.rotation.y = time * 6.5;
+                        myEntity.stunStarsGroup.children.forEach((st, idx) => {
+                            st.rotation.y = time * 8 + idx;
+                        });
+                    }
+                }
 
                 const sScale = Math.max(0.45, 1 - state.jumpY * 0.14);
                 myEntity.shadowMesh.scale.setScalar(sScale);
 
                 const activeMsg = Date.now() < state.chatExpiresAt ? state.chatMessage : '';
                 const stepFrame = (state.walkFrame > 0 && state.jumpY === 0) ? (Math.floor(state.walkFrame) % 2) : 0;
-                const sig = `${state.myAvatar}|${state.myColor}|${state.dir}|${stepFrame}|${state.jumpY > 0}|${state.myNickname}|${activeMsg}`;
+                const isPunching = state.punchTimer > 0;
+                const sig = `${state.myAvatar}|${state.myColor}|${state.dir}|${stepFrame}|${state.jumpY > 0}|${isPunching}|${state.myNickname}|${activeMsg}`;
 
                 if (myEntity.lastRenderSig !== sig) {
                     myEntity.lastRenderSig = sig;
@@ -1844,6 +2874,7 @@
                         dir: state.dir,
                         stepFrame,
                         isAirborne: state.jumpY > 0,
+                        isPunching,
                         nickname: state.myNickname,
                         isMe: true,
                         chatMsg: activeMsg
@@ -1872,13 +2903,42 @@
                 const groundY = getTerrainHeight(p.renderX, p.renderZ);
                 ent.group.position.set(p.renderX, groundY, p.renderZ);
                 ent.sprite.position.y = 1.25 + p.renderJumpY;
+                updatePunchGloveVisual(ent.gloveSprite, p.dir || 'down', 0);
+
+                if (p.stunTimer && p.stunTimer > 0) {
+                    p.stunTimer = Math.max(0, p.stunTimer - dt);
+                }
+                if (ent.hammerActiveTimer && ent.hammerActiveTimer > 0) {
+                    ent.hammerActiveTimer = Math.max(0, ent.hammerActiveTimer - dt);
+                }
+                if (ent.hammerSwingTimer && ent.hammerSwingTimer > 0) {
+                    ent.hammerSwingTimer = Math.max(0, ent.hammerSwingTimer - dt);
+                }
+
+                const remoteHasHammer = (ent.hammerActiveTimer || 0) > 0;
+                const remoteSwingProgress = (remoteHasHammer && (ent.hammerSwingTimer || 0) > 0)
+                    ? (ent.hammerSwingTimer / state.hammerSwingDuration)
+                    : 0;
+                updateActionHammerVisual(ent.actionHammer, p.dir || 'down', p.renderJumpY || 0, remoteSwingProgress, remoteHasHammer);
+
+                if (ent.stunStarsGroup) {
+                    const isRemoteStunned = (p.stunTimer || 0) > 0;
+                    ent.stunStarsGroup.visible = isRemoteStunned;
+                    if (isRemoteStunned) {
+                        ent.stunStarsGroup.position.set(0, 2.95 + p.renderJumpY, 0);
+                        ent.stunStarsGroup.rotation.y = time * 6.5;
+                        ent.stunStarsGroup.children.forEach((st, idx) => {
+                            st.rotation.y = time * 8 + idx;
+                        });
+                    }
+                }
 
                 const sScale = Math.max(0.45, 1 - p.renderJumpY * 0.14);
                 ent.shadowMesh.scale.setScalar(sScale);
 
                 const activeMsg = (p.chatMessage && Date.now() < (p.chatExpiresAt || 0)) ? p.chatMessage : '';
                 const stepFrame = (p.walkFrame > 0 && p.renderJumpY === 0) ? (Math.floor(p.walkFrame) % 2) : 0;
-                const sig = `${p.avatar}|${p.color}|${p.dir}|${stepFrame}|${p.renderJumpY > 0}|${p.nickname}|${activeMsg}`;
+                const sig = `${p.avatar}|${p.color}|${p.dir}|${stepFrame}|${p.renderJumpY > 0}|false|${p.nickname}|${activeMsg}`;
 
                 if (ent.lastRenderSig !== sig) {
                     ent.lastRenderSig = sig;
@@ -1888,11 +2948,157 @@
                         dir: p.dir || 'down',
                         stepFrame,
                         isAirborne: p.renderJumpY > 0,
+                        isPunching: false,
                         nickname: p.nickname,
                         isMe: false,
                         chatMsg: activeMsg
                     });
                     ent.tex.needsUpdate = true;
+                }
+            }
+
+            if (scarecrowBodyGroup) {
+                if (SCARECROW.hitAnimTimer > 0) {
+                    SCARECROW.hitAnimTimer = Math.max(0, SCARECROW.hitAnimTimer - dt);
+                    const ratio = SCARECROW.hitAnimTimer / SCARECROW.hitAnimDuration;
+                    const swing = Math.sin(ratio * Math.PI * 3) * ratio * 0.42;
+                    scarecrowBodyGroup.rotation.x = SCARECROW.hitDirZ * swing;
+                    scarecrowBodyGroup.rotation.z = -SCARECROW.hitDirX * swing;
+                } else {
+                    scarecrowBodyGroup.rotation.x = 0;
+                    scarecrowBodyGroup.rotation.z = 0;
+                }
+            }
+
+            // 드랍 아이템 포물선 비행, 착지 바운스 & 줍기 판정
+            for (let i = droppedItems.length - 1; i >= 0; i--) {
+                const item = droppedItems[i];
+                const landY = getTerrainHeight(item.x, item.z) + 0.25;
+
+                if (item.isFlying) {
+                    item.flightTime += dt;
+                    const t = Math.min(1, item.flightTime / item.flightDuration);
+                    const curX = item.startX + (item.x - item.startX) * t;
+                    const curZ = item.startZ + (item.z - item.startZ) * t;
+                    const baseGroundY = getTerrainHeight(curX, curZ) + 0.25;
+                    const parabola = 4 * t * (1 - t) * item.arcHeight;
+                    const curY = baseGroundY + (landY - baseGroundY) * t + parabola;
+
+                    item.meshGroup.position.set(curX, curY, curZ);
+                    item.meshGroup.rotation.y += dt * 11;
+                    item.meshGroup.rotation.x += dt * 8;
+
+                    if (t >= 1) {
+                        item.isFlying = false;
+                        item.y = landY;
+                        item.vy = 5.2;
+                        item.meshGroup.rotation.x = 0;
+                        spawnImpactRing(item.x, landY, item.z, item.color || 0xfde047, 2.2);
+                    }
+                    continue;
+                }
+
+                if (item.y > landY || item.vy > 0) {
+                    item.y += item.vy * dt;
+                    item.vy -= GRAVITY * 0.85 * dt;
+                    if (item.y <= landY) {
+                        item.y = landY;
+                        if (Math.abs(item.vy) > 1.8) {
+                            item.vy = -item.vy * 0.42;
+                        } else {
+                            item.vy = 0;
+                        }
+                    }
+                }
+
+                const hover = Math.sin(time * 4 + i) * 0.14;
+                item.meshGroup.position.set(item.x, item.y + hover, item.z);
+                item.meshGroup.rotation.y += dt * 2.2;
+
+                const distToPlayer = Math.hypot(state.x - item.x, state.zPos - item.z);
+                if (distToPlayer < 1.55) {
+                    pickupDroppedItem(item);
+                }
+            }
+
+            // 사용자를 따라다니는 폭탄 3초 카운트다운 및 폭발 처리
+            for (let i = plantedBombs.length - 1; i >= 0; i--) {
+                const bomb = plantedBombs[i];
+                bomb.timer -= dt;
+
+                let currentJumpY = 0;
+                if (bomb.isOwner || bomb.ownerId === state.myId) {
+                    bomb.x = state.x;
+                    bomb.z = state.zPos;
+                    bomb.groundY = getTerrainHeight(bomb.x, bomb.z);
+                    currentJumpY = state.jumpY;
+                    bomb.group.position.set(bomb.x, bomb.groundY, bomb.z);
+                } else {
+                    const owner = state.players[bomb.ownerId];
+                    if (owner) {
+                        bomb.x = owner.renderX ?? owner.x ?? bomb.x;
+                        bomb.z = owner.renderZ ?? owner.zPos ?? bomb.z;
+                        bomb.groundY = getTerrainHeight(bomb.x, bomb.z);
+                        currentJumpY = owner.renderJumpY || 0;
+                        bomb.group.position.set(bomb.x, bomb.groundY, bomb.z);
+                    }
+                }
+
+                const headOffsetY = 3.25 + currentJumpY;
+                bomb.body.position.y = headOffsetY;
+                if (bomb.fuse) bomb.fuse.position.y = headOffsetY + 0.47;
+                bomb.labelSprite.position.y = headOffsetY + 1.1;
+
+                const secLeft = Math.max(1, Math.ceil(bomb.timer));
+                if (secLeft !== bomb.lastShownSec && bomb.timer > 0) {
+                    bomb.lastShownSec = secLeft;
+                    if (bomb.labelSprite.material.map) {
+                        bomb.labelSprite.material.map.dispose();
+                    }
+                    bomb.labelSprite.material.map = createBombCountdownLabel(secLeft);
+                }
+
+                const elapsed = 3.0 - Math.max(0, bomb.timer);
+                const pulseFreq = 6 + elapsed * 7;
+                const pulse = Math.sin(elapsed * pulseFreq);
+                const s = 1 + Math.max(0, pulse) * (0.12 + elapsed * 0.08);
+                bomb.body.scale.setScalar(s);
+                bomb.bodyMat.color.setHex(pulse > 0.35 ? 0xef4444 : 0x1e293b);
+                bomb.warnMat.opacity = 0.2 + Math.max(0, pulse) * 0.22;
+
+                if (bomb.timer <= 0) {
+                    scene.remove(bomb.group);
+                    bomb.warnGeo.dispose();
+                    bomb.warnMat.dispose();
+                    if (bomb.labelSprite.material.map) {
+                        bomb.labelSprite.material.map.dispose();
+                    }
+                    plantedBombs.splice(i, 1);
+                    detonatePlantedBomb(bomb);
+                }
+            }
+
+            for (let i = activeEffects.length - 1; i >= 0; i--) {
+                const eff = activeEffects[i];
+                eff.life += dt;
+                const t = Math.min(1, eff.life / eff.maxLife);
+                eff.updateFn(t);
+                if (eff.life >= eff.maxLife) {
+                    scene.remove(eff.mesh);
+                    eff.mesh.traverse((child) => {
+                        if (child.geometry && typeof child.geometry.dispose === 'function') {
+                            child.geometry.dispose();
+                        }
+                        if (child.material) {
+                            const mats = Array.isArray(child.material) ? child.material : [child.material];
+                            mats.forEach((m) => {
+                                if (m && typeof m.dispose === 'function') {
+                                    m.dispose();
+                                }
+                            });
+                        }
+                    });
+                    activeEffects.splice(i, 1);
                 }
             }
 
@@ -1943,7 +3149,32 @@
             camera.position.x += (desiredCamX - camera.position.x) * Math.min(1, dt * 8);
             camera.position.y += (desiredCamY - camera.position.y) * Math.min(1, dt * 8);
             camera.position.z += (desiredCamZ - camera.position.z) * Math.min(1, dt * 8);
-            camera.lookAt(focusX, focusY, focusZ - 1.2);
+
+            let lookX = focusX;
+            let lookY = focusY;
+            let lookZ = focusZ - 1.2;
+
+            if (cameraShakeTimer > 0) {
+                cameraShakeTimer = Math.max(0, cameraShakeTimer - dt);
+                const shakeRatio = cameraShakeTimer / Math.max(0.001, cameraShakeDuration);
+                const decay = shakeRatio * shakeRatio;
+                const offsetX = Math.sin(time * 58) * cameraShakeIntensity * decay;
+                const offsetY = Math.cos(time * 67) * cameraShakeIntensity * 0.85 * decay;
+                const offsetZ = Math.sin(time * 47) * cameraShakeIntensity * 0.5 * decay;
+
+                camera.position.x += offsetX;
+                camera.position.y += offsetY;
+                camera.position.z += offsetZ;
+                lookX += offsetX * 0.65;
+                lookY += offsetY * 0.65;
+                lookZ += offsetZ * 0.65;
+
+                if (cameraShakeTimer === 0) {
+                    cameraShakeIntensity = 0;
+                }
+            }
+
+            camera.lookAt(lookX, lookY, lookZ);
         }
 
         let lastTime = 0;
